@@ -1,0 +1,4336 @@
+-- VẠN MA TÔNG - MA ĐẠO (bản đầy đủ 2-7) (client-side, 1 script duy nhất, key chỉnh: 1234)
+local MAY_YEU = false -- máy lag thì đổi thành true
+
+local RS = game:GetService("RunService")
+local TS = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local Debris = game:GetService("Debris")
+local lp = game:GetService("Players").LocalPlayer
+local env = (getgenv and getgenv()) or _G
+if env.TienDaoClean then pcall(env.TienDaoClean) end
+
+local rgb, V, CF = Color3.fromRGB, Vector3.new, CFrame.new
+local rad, sin, cos, rnd, floor = math.rad, math.sin, math.cos, math.random, math.floor
+local function rot(x,y,z) return CFrame.Angles(rad(x),rad(y),rad(z)) end
+local M = Enum.Material
+local C = {stone=rgb(180,176,164), gold=rgb(232,180,65), red=rgb(150,34,28), dark=rgb(62,38,28), cyan=rgb(110,225,255),
+	wood=rgb(115,75,45), paper=rgb(232,222,200), jade=rgb(90,190,150), r1=rgb(105,104,96), r2=rgb(56,62,58)}
+local DAO = {wall=rgb(125,36,30), col=C.red, trim=C.gold, stone=C.stone, roof=rgb(48,66,82), gold=rgb(205,148,48), jroof=rgb(36,100,90), ground=rgb(78,116,72), tile1=rgb(190,180,162), tile2=rgb(142,136,126)}
+-- BƯỚC 5: dán ID phụ kiện lấy từ kho Roblox công khai (Avatar Shop). Để trống thì dùng màu mặc định.
+local ACC_IDS = {shirts={}, pants={}, hair={}, hats={}} -- ví dụ: shirts={123456789}
+local MA = {wall=rgb(44,24,52), col=rgb(26,20,30), trim=rgb(132,34,62), stone=rgb(72,64,80), roof=rgb(40,22,54), gold=rgb(62,20,82), jroof=rgb(72,16,36), ground=rgb(46,34,44), tile1=rgb(66,54,76), tile2=rgb(42,36,52)}
+local REALMS = {[0]="Phàm Nhân","Luyện Khí","Trúc Cơ","Kim Đan","Nguyên Anh","Hóa Thần","Hóa Nguyên","Đại Nguyên","Đại Thánh","Đại Đế","Tiên Đế","Thiên Đế","Hỗn Đế","Lô Đế","Hồn Đế","Đạo Đế"}
+local RANKS = {"Tạp Dịch","Ngoại Môn","Nội Môn","Trưởng Lão"}
+local APT = {hdma={"Hỗn Độn Ma Đạo Thánh Thể",3,"madien"}, hnguyen={"Hỗn Nguyên Đạo Tiên",4,"thanh"}, hddao={"Hỗn Độn Đạo Gia Thánh Thể",3,"noi"}, hon={"Hỗn Độn Đạo Thể",3,"noi"},
+	thanh={"Thánh Thể",3,"noi"}, duong={"Dương Thể",3,"noi"}, tu={"Tu Tiên Linh Căn",2,"ngoai"}, pham={"Phàm Thể",1,"tap"}}
+local my = {money=9999, realm=0, prog=0, rank=1, wins=0, herbs=0, pills={ngu=0,luc=0,kim=0,huyen=0}, tech={}, luck=0, love=0,
+	armor=0, essence=100, blood=false, buff=0, souls=0, tokens=0, gu=0, gun=0, poison=0, female=false, phien=false, spies=0, ghosts=0, floor=1}
+local S = {alive=true, busy=false, sitting=false, dialog=false, zone=false, tested=false}
+local G = {}   -- các hành động
+local conns, ups, zones, portals, npcs, cull, rankSeals, seals, climbs, spots, AREA = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+
+local char0 = lp.Character or lp.CharacterAdded:Wait()
+local startCF = char0:WaitForChild("HumanoidRootPart").CFrame
+local O = CF(startCF.Position + V(0,1800,900))
+local world = Instance.new("Folder", workspace)
+world.Name = "VanMaTong"
+local cur, built = world, 0
+
+local function connect(sig, fn) local c = sig:Connect(fn) conns[#conns+1] = c return c end
+local function safe(name, fn)
+	local ok, err = pcall(fn)
+	if not ok then warn("[ThienAnhTong] lỗi ở "..name..": "..tostring(err)) end
+end
+
+---------------- KHỐI CƠ BẢN ----------------
+local function P(cf, size, color, mat, solid, class)
+	local p = Instance.new(class or "Part")
+	p.Anchored, p.CanCollide, p.CanTouch, p.CastShadow = true, solid == true, false, false
+	p.Size, p.CFrame, p.Color, p.Material = size, cf, color, mat or M.SmoothPlastic
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Parent = cur
+	built = built + 1
+	return p
+end
+local function pause() if built >= 350 then built = 0 task.wait() end end
+local function Cyl(cf, h, d, color, mat, solid)
+	local p = P(cf*rot(0,0,90), V(h,d,d), color, mat, solid)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+local function Ball(cf, size, color, mat, trans)
+	local p = P(cf, V(1,1,1), color, mat)
+	local m = Instance.new("SpecialMesh", p)
+	m.MeshType, m.Scale = Enum.MeshType.Sphere, size
+	p.Transparency = trans or 0
+	return p
+end
+local function light(p, color, range)
+	local l = Instance.new("PointLight", p)
+	l.Color, l.Range, l.Brightness = color, range, 2
+end
+local function emitter(p, color, rate, size, life, speed, smoke)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = smoke and "rbxasset://textures/particles/smoke_main.dds" or "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(color)
+	e.Rate, e.Lifetime, e.Speed = rate, NumberRange.new(life*0.6, life), NumberRange.new(speed*0.5, speed)
+	e.Size = NumberSequence.new({NumberSequenceKeypoint.new(0,size), NumberSequenceKeypoint.new(1,0)})
+	e.LightEmission, e.SpreadAngle = 0.6, Vector2.new(30,30)
+	e.Parent = p
+	return e
+end
+local function sound(id, vol, pitch)
+	local s = Instance.new("Sound", world)
+	s.SoundId, s.Volume, s.PlaybackSpeed = "rbxasset://sounds/"..id, vol, pitch
+	s:Play()
+	Debris:AddItem(s, 6)
+	return s
+end
+local function tween(o, t, goal) TS:Create(o, TweenInfo.new(t), goal):Play() end
+local function fx(cf, size, color, life)
+	local p = Ball(cf, size, color, M.Neon, 0.2)
+	p.Parent = world
+	Debris:AddItem(p, life)
+	return p
+end
+local function me()
+	local c = lp.Character
+	local hrp = c and c:FindFirstChild("HumanoidRootPart")
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	if hrp and hum and hum.Health > 0 then return hrp, hum, c end
+end
+local function shock(pos, color)
+	for i = 1, 2 do
+		local s = fx(CF(pos), V(4,1,4), color, 1.2)
+		tween(s.Mesh, 0.4+i*0.25, {Scale=V(30*i,3,30*i)})
+		tween(s, 0.4+i*0.25, {Transparency=1})
+	end
+	sound("impact_water.mp3", 1.4, 0.55)
+end
+local function bolt(from, to, color, w)
+	local last = from
+	for i = 1, 7 do
+		local p = from:Lerp(to, i/7)
+		if i < 7 then p = p + V(rnd(-8,8), rnd(-4,4), rnd(-8,8)) end
+		if (p-last).Magnitude > 0.1 then
+			local seg = P(CFrame.lookAt((last+p)/2, p), V(w,w,(p-last).Magnitude), color, M.Neon)
+			seg.Parent = world
+			tween(seg, 0.4, {Transparency=1})
+			Debris:AddItem(seg, 0.45)
+		end
+		last = p
+	end
+end
+local function facing(from, to)
+	if (V(to.X,0,to.Z)-V(from.X,0,from.Z)).Magnitude < 0.05 then return CF(from) end
+	return CFrame.lookAt(from, V(to.X, from.Y, to.Z))
+end
+local function board(cf, w, h, text, pal)
+	local p = P(cf, V(w,h,0.6), rgb(42,20,20), M.Wood)
+	P(cf, V(w+1,h+1,0.4), (pal or DAO).trim, M.Metal)
+	for _, face in ipairs({Enum.NormalId.Front, Enum.NormalId.Back}) do
+		local g = Instance.new("SurfaceGui", p)
+		g.Face, g.LightInfluence = face, 0
+		g.SizingMode, g.PixelsPerStud = Enum.SurfaceGuiSizingMode.PixelsPerStud, 16
+		local t = Instance.new("TextLabel", g)
+		t.Size, t.BackgroundTransparency = UDim2.fromScale(1,1), 1
+		t.Text, t.TextScaled, t.TextColor3, t.Font = text, true, C.gold, Enum.Font.GothamBold
+	end
+	return p
+end
+local function setText(part, text)
+	for _, d in ipairs(part:GetDescendants()) do if d:IsA("TextLabel") then d.Text = text end end
+end
+local function nameTag(part, text, color)
+	local g = Instance.new("BillboardGui", part)
+	g.Size, g.StudsOffset, g.MaxDistance = UDim2.fromOffset(170,34), V(0,4,0), 80
+	local t = Instance.new("TextLabel", g)
+	t.Size, t.BackgroundTransparency = UDim2.fromScale(1,1), 1
+	t.Text, t.TextColor3, t.TextStrokeTransparency = text, color or C.paper, 0.2
+	t.Font, t.TextSize = Enum.Font.GothamBold, 13
+end
+
+---------------- GIAO DIỆN + MENU (dựng đầu tiên) ----------------
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn = "VanMaUI", false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = (gethui and gethui()) or lp:WaitForChild("PlayerGui")
+local function ui(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props) do o[k] = v end
+	o.Parent = parent
+	return o
+end
+local function label(parent, pos, size, text, ts)
+	return ui("TextLabel", {Position=pos, Size=size, Text=text, TextSize=ts or 13, TextWrapped=true,
+		BackgroundTransparency=1, TextColor3=C.paper, TextStrokeTransparency=0.5, Font=Enum.Font.GothamBold}, parent)
+end
+local function button(parent, text, pos, size, fn, color)
+	local b = ui("TextButton", {Text=text, Position=pos, Size=size, TextSize=11, TextWrapped=true, BorderSizePixel=0,
+		BackgroundColor3=color or rgb(95,38,48), TextColor3=C.paper, Font=Enum.Font.GothamBold}, parent)
+	ui("UICorner", {CornerRadius=UDim.new(0,6)}, b)
+	b.Activated:Connect(function() safe("nút "..text, fn) end)
+	return b
+end
+local function frame(pos, size, anchor, parent)
+	local f = ui("Frame", {Position=pos, Size=size, AnchorPoint=anchor or Vector2.new(0,0),
+		BackgroundColor3=rgb(20,24,30), BackgroundTransparency=0.1, BorderSizePixel=0}, parent or gui)
+	ui("UICorner", {}, f)
+	return f
+end
+local top = frame(UDim2.new(0.5,0,0,4), UDim2.fromOffset(340,42), Vector2.new(0.5,0))
+local topText = label(top, UDim2.new(), UDim2.new(1,0,0,34), "Đang khai sơn lập phái...", 12)
+local bar = ui("Frame", {Position=UDim2.fromOffset(10,36), Size=UDim2.fromOffset(0,4), BackgroundColor3=C.cyan, BorderSizePixel=0}, top)
+local toastL = label(gui, UDim2.new(0.5,-180,0,48), UDim2.fromOffset(360,34), "")
+local stepL = label(gui, UDim2.new(0.5,-150,0,84), UDim2.fromOffset(300,20), "")
+local function toast(text)
+	S.toastId = (S.toastId or 0) + 1
+	local id = S.toastId
+	toastL.Text = text
+	task.delay(3, function() if id == S.toastId then toastL.Text = "" end end)
+end
+local function announce(text, color)
+	local l = label(gui, UDim2.new(0.08,0,0.2,0), UDim2.new(0.84,0,0,80), text)
+	l.TextScaled, l.TextColor3, l.TextStrokeTransparency = true, color or C.gold, 0
+	Debris:AddItem(l, 2.8)
+end
+local panel = frame(UDim2.new(0.5,0,1,-50), UDim2.fromOffset(300,60), Vector2.new(0.5,1))
+panel.Visible = false
+local panelTitle = label(panel, UDim2.fromOffset(6,2), UDim2.new(1,-12,0,48), "", 12)
+local panelBtns = {}
+local function hidePanel() panel.Visible = false end
+local function showPanel(title, opts)
+	for _, b in ipairs(panelBtns) do b:Destroy() end
+	panelBtns = {}
+	panelTitle.Text = title
+	local h = #opts > 5 and 28 or 31
+	for i, o in ipairs(opts) do
+		panelBtns[i] = button(panel, o[1], UDim2.fromOffset(6, 52+(i-1)*h), UDim2.new(1,-12,0,h-3), o[2])
+	end
+	panel.Size = UDim2.fromOffset(300, 56+#opts*h)
+	panel.Visible = true
+end
+local function pick(title, opts)
+	if S.picker then S.picker:Destroy() end
+	local f = frame(UDim2.fromScale(0.5,0.5), UDim2.fromOffset(280, 40+#opts*32), Vector2.new(0.5,0.5))
+	f.ZIndex, f.BackgroundTransparency = 30, 0
+	S.picker = f
+	label(f, UDim2.new(), UDim2.new(1,0,0,36), title)
+	for i, o in ipairs(opts) do
+		button(f, o[1], UDim2.fromOffset(10, 36+(i-1)*32), UDim2.new(1,-20,0,28), function()
+			f:Destroy()
+			if o[2] then o[2]() end
+		end)
+	end
+end
+local function zone(pos, r, title, opts, on, ref)
+	zones[#zones+1] = {pos=pos, r=r, title=title, opts=opts, on=on, npc=ref, path=BUILD_PATH}
+	return zones[#zones]
+end
+local function refresh()
+	local apt = my.apt and APT[my.apt][1] or "chưa đo tư chất"
+	local path = my.divine and "THẦN TỬ" or (my.path == "ma" and "Ma Đạo" or "Đạo Tông")
+	topText.Text = REALMS[my.realm].." "..floor(my.prog).."%  |  "..my.money.." KN  |  "..RANKS[my.rank].."\n"..path.."  |  "..apt
+	bar.Size = UDim2.fromOffset(floor(3.2*my.prog), 4)
+	if S.rankLabel then
+		local list = {{"Bạch Vô Trần",13},{"Tông Chủ Lăng Thiên",8},{"Trưởng Lão Huyền Cơ",6},{"Phong Chủ Tử Nguyệt",5},
+			{"Phong Chủ Thanh Vân",4},{"Phong Chủ Mã Sơn",3},{lp.DisplayName.." (bạn)",my.realm}}
+		table.sort(list, function(a,b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+		local s = "BẢNG XẾP HẠNG TÔNG MÔN"
+		for i, e in ipairs(list) do s = s.."\n"..i..". "..e[1].." - "..REALMS[e[2]] end
+		S.rankLabel.Text = s
+	end
+end
+local function pay(n)
+	if my.divine then toast("Thần Tử: không mất Kim Nguyên") return true end
+	if my.money < n then toast("Không đủ Kim Nguyên") return false end
+	my.money = my.money - n
+	refresh()
+	return true
+end
+local function act(name, ...)
+	if G[name] then return G[name](...) end
+	toast("Đang dựng tông môn, chờ một chút")
+end
+
+-- menu trái: luôn hiện dù khu nào đó có lỗi
+do
+	local side = frame(UDim2.new(0,6,0.17,0), UDim2.fromOffset(176,160))
+	local items = {{"🗺 Bản đồ","map"},{"🎒 Túi đồ","bag"},{"💨 Chạy nhanh","sprint"},{"🗡 Phi kiếm","flyToggle"},{"🏠 Về nhà","home"},
+		{"📖 Công pháp","arts"},{"🛠 Chỉnh (key)","key"},{"⚧ Giới tính","gender"},{"⚡ Đột phá","gotoDotpha"},{"✖ Xoá","clean"}}
+	for i, t in ipairs(items) do
+		button(side, t[1], UDim2.fromOffset(5+((i-1)%2)*86, 5+floor((i-1)/2)*31), UDim2.fromOffset(80,27), function() act(t[2]) end)
+	end
+	for i, t in ipairs({{"⚡ Thiên Lôi","loi"},{"🗡 Vạn Kiếm","kiem"},{"🕳 Độn thổ","tho"},{"✨ Thuấn di","di"}}) do
+		button(gui, t[1], UDim2.new(1,-96,0.2,(i-1)*34), UDim2.fromOffset(88,30), function() act("skill", t[2]) end)
+	end
+end
+refresh()
+topText.Text = "Đang khai sơn lập phái..."
+
+---------------- NHÂN VẬT ----------------
+local N = {}
+local function weldTo(base, c0, size, color, mat, ball)
+	local p = P(base.CFrame*c0, ball and V(1,1,1) or size, color, mat)
+	if ball then
+		local m = Instance.new("SpecialMesh", p)
+		m.MeshType, m.Scale = Enum.MeshType.Sphere, size
+	end
+	p.Massless = true
+	local w = Instance.new("Weld")
+	w.Part0, w.Part1, w.C0 = base, p, c0
+	w.Parent = p
+	p.Anchored = false
+	return p, w
+end
+do
+local Players = game:GetService("Players")
+local SKINS = {rgb(245,205,48), rgb(234,184,146), rgb(255,204,153), rgb(241,194,160)}
+local HAIRS = {rgb(28,22,26), rgb(45,30,24), rgb(34,34,48), rgb(62,42,30)}
+local STYLE = {
+	tapdich={robe=rgb(150,120,85), mix=true}, ngoai={robe=rgb(105,150,195), sword=true, mix=true}, noi={robe=rgb(236,242,250), sword=true, mix=true},
+	chu={robe=rgb(50,140,115), crown=true}, lao={robe=rgb(110,105,125), crown=true, beard=true, hair=rgb(232,232,238), s=1.15},
+	tong={robe=rgb(140,60,170), crown=true, beard=true, s=1.3}, to={robe=rgb(250,235,180), crown=true, beard=true, hair=rgb(250,250,255), s=1.45},
+	thanhchu={robe=rgb(250,250,255), crown=true, beard=true, hair=rgb(250,250,255), s=1.5},
+	tien={robe=rgb(255,200,225), female=true}, cam={robe=rgb(170,230,220), female=true}, nguyet={robe=rgb(220,200,255), female=true, crown=true, hair=rgb(225,228,245)},
+	votran={robe=rgb(235,235,245), hair=rgb(70,70,100)}, gian={robe=rgb(40,40,46), mask=true}, phan={robe=rgb(130,60,60)},
+	kim={robe=rgb(255,215,90), crown=true, s=1.25}, moc={robe=rgb(90,200,110), crown=true, s=1.25}, thuy={robe=rgb(80,160,255), crown=true, s=1.25},
+	hoa={robe=rgb(255,100,60), crown=true, s=1.25}, thotinh={robe=rgb(190,150,90), crown=true, s=1.25},
+	ma={robe=rgb(70,60,130), mix=true, crown=true}, machu={robe=rgb(55,40,90), crown=true, hair=rgb(235,235,245), s=1.4}, hon={robe=rgb(170,110,240)},
+}
+local HEADOFF = {HatAttachment=V(0,0.6,0), HairAttachment=V(0,0.6,0), FaceFrontAttachment=V(0,0,-0.6), FaceCenterAttachment=V(0,0,0)}
+local closet -- quần áo và phụ kiện Roblox thật, chép từ người chơi trong server
+local function wardrobe()
+	if closet then return closet end
+	closet = {shirts={}, pants={}, hats={}}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		for _, o in ipairs(pl.Character and pl.Character:GetChildren() or {}) do
+			if o:IsA("Shirt") then closet.shirts[#closet.shirts+1] = o
+			elseif o:IsA("Pants") then closet.pants[#closet.pants+1] = o
+			elseif o:IsA("Accessory") then closet.hats[#closet.hats+1] = o end
+		end
+	end
+	return closet
+end
+local function one(list) if #list > 0 then return list[rnd(1,#list)] end end
+-- nhân vật R6 chuẩn Roblox: thân trơn, mặc áo/quần/phụ kiện của Roblox
+function N.npc(cf, style, name)
+	local st, old = STYLE[style] or STYLE.noi, cur
+	local female = st.female or (st.mix and rnd() < 0.3)
+	local s = st.s or 1
+	local hair = st.hair or HAIRS[rnd(1,#HAIRS)]
+	local skin = SKINS[rnd(1,#SKINS)]
+	local w = wardrobe()
+	local shirt, pants = one(w.shirts), one(w.pants)
+	local model = Instance.new("Model", old)
+	cur = model
+	local root = P(cf*CF(0,3*s,0), V(2*s,2*s,s), skin)
+	root.Name, root.Transparency = "HumanoidRootPart", 1
+	local function X(base, nm, offset, size, color)
+		local p, wd = weldTo(base, offset, size, color, M.SmoothPlastic)
+		if nm then p.Name = nm end
+		return p, wd
+	end
+	local torso = X(root, "Torso", CF(), V(2*s,2*s,s), shirt and skin or st.robe)
+	local head = X(root, "Head", CF(0,1.5*s,0), V(2*s,s,s), skin)
+	local mesh = Instance.new("SpecialMesh", head)
+	mesh.MeshType, mesh.Scale = Enum.MeshType.Head, V(1.25,1.25,1.25)
+	local face = Instance.new("Decal", head)
+	face.Texture, face.Face = "rbxasset://textures/face.png", Enum.NormalId.Front
+	local n = {model=model, root=root, s=s, style=style, nm=name, mode="idle", ph=rnd()*6, home=cf*CF(0,3*s,0)}
+	for side = -1, 1, 2 do
+		local arm, aw = X(root, side < 0 and "Left Arm" or "Right Arm", CF(side*1.5*s,0,0), V(s,2*s,s), shirt and skin or st.robe)
+		local _, lw = X(root, side < 0 and "Left Leg" or "Right Leg", CF(side*0.5*s,-2*s,0), V(s,2*s,s), pants and skin or st.robe:Lerp(rgb(30,30,35),0.45))
+		if side < 0 then n.aL, n.lL = aw, lw else n.aR, n.lR, n.hand = aw, lw, arm end
+	end
+	local hum = Instance.new("Humanoid")
+	hum.RequiresNeck, hum.BreakJointsOnDeath = false, false
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.Parent = model
+	for _, src in ipairs({shirt, pants}) do
+		if src then
+			local c = src:Clone()
+			c.Color3 = st.robe:Lerp(rgb(255,255,255), 0.25)
+			c.Parent = model
+		end
+	end
+	local src = one(w.hats)
+	local worn = false
+	if src and not st.mask then
+		local a = src:Clone()
+		local h = a and a:FindFirstChild("Handle")
+		local att = h and h:FindFirstChildOfClass("Attachment")
+		local off = att and HEADOFF[att.Name]
+		if off then
+			for _, j in ipairs(h:GetChildren()) do if j:IsA("Weld") then j:Destroy() end end
+			h.Anchored, h.CanCollide, h.Massless = false, false, true
+			local wd = Instance.new("Weld")
+			wd.Part0, wd.Part1, wd.C0 = head, h, CF(off*s)*att.CFrame:Inverse()
+			wd.Parent = h
+			a.Parent = model
+			worn = true
+		end
+	end
+	if not worn then -- không có phụ kiện thì dùng tóc bo tròn
+		weldTo(head, CF(0,0.42*s,0.08*s), V(1.45*s,0.75*s,1.45*s), hair, nil, true)
+		if female then weldTo(head, CF(0,-0.5*s,0.62*s), V(1.2*s,1.9*s,0.45*s), hair, nil, true) end
+	end
+	if st.crown then weldTo(head, CF(0,0.85*s,0), V(0.7*s,0.35*s,0.7*s), C.gold, M.Metal, true) end
+	if st.beard then weldTo(head, CF(0,-0.6*s,-0.55*s), V(0.55*s,0.9*s,0.25*s), hair, nil, true) end
+	if st.mask then weldTo(head, CF(0,-0.18*s,-0.55*s), V(1.05*s,0.55*s,0.25*s), rgb(18,18,20), nil, true) end
+	if st.sword then X(torso, nil, CF(0,0.1*s,0.62*s)*rot(0,0,35), V(0.2*s,3.2*s,0.14*s), rgb(200,225,240)) end
+	if name then nameTag(root, name, st.crown and C.gold or C.paper) end
+	cur = old
+	npcs[#npcs+1] = n
+	return n
+end
+end
+do -- BƯỚC 6: cảnh giới trên đầu mỗi NPC
+local RANGE = {tapdich={1,2}, ngoai={2,4}, noi={3,6}, chu={4,7}, lao={6,9}, tong={9,10}, to={11,13}, votran={13,15}, ma={2,6}, machu={8,11}, hon={3,5}}
+local realmOf = N.npc
+N.npc = function(cf, style, name)
+	local n = realmOf(cf, style, name)
+	local r = RANGE[style]
+	if r then
+		local lvl = rnd(r[1], r[2])
+		n.realm = lvl
+		local g = Instance.new("BillboardGui", n.root)
+		g.Size, g.StudsOffset, g.AlwaysOnTop, g.MaxDistance = UDim2.fromOffset(120,14), V(0,3.6,0), true, 120
+		local t = label(g, UDim2.new(), UDim2.fromScale(1,1), "Cảnh: "..(REALMS[lvl] or "?"), 11)
+		t.TextColor3 = C.cyan
+	end
+	return n
+end
+end
+function N.limbs(n, la, ra, ll, rl)
+	local s = n.s
+	local function A(x, a) return CF(x*s,0.5*s,0)*CFrame.Angles(a,0,0)*CF(0,-0.5*s,0) end
+	local function L(x, a) return CF(x*s,-s,0)*CFrame.Angles(a,0,0)*CF(0,-s,0) end
+	n.aL.C0, n.aR.C0 = A(-1.5,la), A(1.5,ra)
+	n.lL.C0, n.lR.C0 = L(-0.5,ll), L(0.5,rl)
+end
+function N.walker(a, b, style, name)
+	local n = N.npc(CF(a), style, name)
+	n.mode, n.a, n.b = "walk", a+V(0,3*n.s,0), b+V(0,3*n.s,0)
+	return n
+end
+function N.animate(n, t, dt, hrp)
+	local br, mode = sin(t*1.6+n.ph)*0.05, n.mode
+	local limbs = N.limbs
+	if mode == "walk" then
+		local len = math.max((n.b-n.a).Magnitude, 1)
+		local u = (t*6/len+n.ph) % 2
+		local from, to = n.a, n.b
+		if u > 1 then from, to, u = n.b, n.a, u-1 end
+		local pos = from:Lerp(to,u) + V(0,math.abs(sin(t*6+n.ph))*0.1,0)
+		n.root.CFrame = facing(pos, pos+(to-from))
+		local q = sin(t*6+n.ph)
+		limbs(n, q*0.45, -q*0.45, -q*0.5, q*0.5, 0.35, 0.35, math.max(0,q)*0.8, math.max(0,-q)*0.8)
+	elseif mode == "sword" then
+		local q = sin(t*4)
+		limbs(n, 0.5, 1.4+q, 0.3, -0.3, 0.8, 0.5+q*0.4, 0.3, 0.1)
+	elseif mode == "sit" then limbs(n, 0.6+br, 0.6+br, 1.55, 1.55, 0.6, 0.6, 2, 2)
+	elseif mode == "plant" then
+		local q = sin(t*2+n.ph)
+		limbs(n, 1+q*0.3, 1-q*0.3, 0.7, -0.1, 0.5, 0.5, 1, 0.3)
+	elseif mode == "play" then limbs(n, 0.7+sin(t*5)*0.1, 0.7+sin(t*6)*0.12, 0, 0, 0.9, 0.9)
+	elseif mode == "cast" then limbs(n, br, 1.25+br, 0, 0, 0.25, 0.35)
+	elseif mode == "float" then
+		n.root.CFrame = n.home*CF(0,0.8+sin(t*2)*0.35,0)
+		limbs(n, 0.15+br, 0.5+br, 0.05, -0.05, 0.3, 1, 0.1, 0.25)
+	elseif mode == "duel" then limbs(n, 0.4, 1.4+sin(t*9+n.ph)*0.9, 0.35, -0.35, 0.8, 0.3, 0.2, 0.2)
+	elseif mode == "ride" then
+		local pos, dir = n.path(t)
+		n.root.CFrame = CFrame.lookAt(pos, pos+dir)
+		limbs(n, -0.2+br, -0.2+br, 0.1, -0.1)
+	elseif mode == "escort" then limbs(n, -0.2+br, -0.2+br, 0.1, -0.1)
+	elseif mode == "follow" then
+		if hrp then
+			local k = n.slot or 1
+			local goal = (hrp.CFrame*CF((k%2 == 0 and 1 or -1)*(2+k*0.7), 0, 6+k*0.8)).Position
+			goal = V(goal.X, hrp.Position.Y+(n.s-1)*3, goal.Z)
+			local old = n.root.Position
+			local off = goal-old
+			local pos = off.Magnitude > 60 and goal or old:Lerp(goal, math.min(1, dt*4))
+			n.root.CFrame = facing(pos, hrp.Position)
+			local q = off.Magnitude > 1.5 and sin(t*9) or 0
+			limbs(n, q*0.6+br, -q*0.6-br, -q*0.6, q*0.6, 0.35, 0.35, math.max(0,q)*0.9, math.max(0,-q)*0.9)
+		end
+	else
+		if hrp and (hrp.Position-n.root.Position).Magnitude < 18 then n.root.CFrame = facing(n.root.Position, hrp.Position) end
+		limbs(n, br, -br, 0, 0)
+	end
+end
+
+---------------- CẢNH VẬT & KIẾN TRÚC ----------------
+local B = {}
+function B.lamp(cf, lit) -- đèn bão
+	local BR, BL = rgb(118,62,34), rgb(34,25,22)
+	P(cf*CF(0,0.6,0), V(3,1.2,3), C.stone, M.Marble, true)
+	Cyl(cf*CF(0,4,0), 5.6, 0.7, BL, M.Metal)
+	local c = cf*CF(0,7,0)
+	Cyl(c*CF(0,0.5,0), 1, 3, BR, M.Metal)
+	Cyl(c*CF(0,1.2,0), 0.5, 1.6, BL, M.Metal)
+	local g = Ball(c*CF(0,2.5,0), V(2.1,2.5,2.1), rgb(255,160,45), M.Neon, 0.4)
+	Ball(c*CF(0,2.3,0), V(0.6,1.1,0.6), rgb(255,236,165), M.Neon)
+	for _, s in ipairs({-1,1}) do
+		P(c*CF(s*1.55,2.8,0), V(0.35,4.4,0.35), BL, M.Metal)
+		P(c*CF(0,2.5,-1.1)*rot(0,0,s*42), V(0.12,2.9,0.12), BL, M.Metal)
+		P(c*CF(s*0.85,6.2,0)*rot(0,0,s*50), V(0.15,2.2,0.15), BL, M.Metal)
+	end
+	Cyl(c*CF(0,4.1,0), 0.8, 1.7, BL, M.Metal)
+	Cyl(c*CF(0,4.9,0), 0.3, 2.6, BR, M.Metal)
+	if lit then light(g, rgb(255,160,70), 24) end
+end
+function B.pine(cf)
+	Cyl(cf*CF(0,11,0)*rot(0,0,-6), 22, 2.4, rgb(80,55,40), M.Wood)
+	for i = 0, 3 do Ball(cf*CF(rnd(-3,3),13+i*4.5,rnd(-3,3)), V(18-i*3.5,4,18-i*3.5), rgb(36,92,66), M.Grass) end
+end
+function B.peach(cf)
+	Cyl(cf*CF(0,7,0)*rot(0,0,8), 14, 2.4, rgb(95,60,40), M.Wood, true)
+	for i = 1, 4 do Ball(cf*CF(rnd(-6,6),14+rnd(0,6),rnd(-6,6)), V(11,8,11), rgb(255,rnd(150,195),200), M.Grass) end
+end
+function B.lion(cf)
+	P(cf*CF(0,1.5,0), V(6,3,8), C.stone, M.Marble, true)
+	P(cf*CF(0,4.5,0.8)*rot(20,0,0), V(3.4,3.6,4.2), C.stone, M.Slate)
+	Ball(cf*CF(0,7.2,-0.4), V(5,5,2.8), rgb(132,128,118), M.Slate)
+	Ball(cf*CF(0,7,-1.4), V(3.8,3.6,3.4), C.stone, M.Slate)
+end
+function B.burner(cf)
+	Cyl(cf*CF(0,1.5,0), 3, 4, rgb(100,82,48), M.Metal)
+	Cyl(cf*CF(0,5,0), 4, 8, rgb(135,108,62), M.Metal, true)
+	Cyl(cf*CF(0,7.3,0), 0.8, 9, C.gold, M.Metal)
+	emitter(Ball(cf*CF(0,8,0), V(3,1,3), rgb(255,130,50), M.Neon), C.paper, 6, 3, 5, 5, true)
+end
+local PUFF = { -- x, y, z, đường kính (theo bề rộng mây)
+	{0,0,0,0.44},{-0.27,-0.02,0.04,0.33},{0.28,-0.01,-0.03,0.35},{-0.47,-0.05,0,0.2},{0.48,-0.05,0.02,0.22},
+	{-0.12,0.13,0,0.31},{0.14,0.16,0.02,0.34},{0.01,0.24,-0.02,0.23},{-0.3,0.08,-0.05,0.2},{0.33,0.09,0.06,0.21},
+	{-0.13,-0.01,0.21,0.27},{0.18,-0.02,0.2,0.25},{0.05,-0.01,-0.22,0.29},{-0.23,0,-0.16,0.22},
+}
+function B.cloud(pos, s, trans)
+	local count = MAY_YEU and 8 or #PUFF
+	local turn = CFrame.Angles(0, rnd()*6.283, 0)
+	for i = 1, count do
+		local q = PUFF[i]
+		local d = q[4]*s*(0.85+rnd()*0.3)
+		local at = turn*V(q[1]*s + (rnd()-0.5)*s*0.06, q[2]*s*0.85 + (rnd()-0.5)*s*0.03, q[3]*s + (rnd()-0.5)*s*0.06)
+		local col = q[2] > 0.06 and rgb(255,255,255) or (q[2] < -0.03 and rgb(214,226,240) or rgb(236,242,250))
+		Ball(CF(pos+at), V(d, d*(q[2] > 0.06 and 0.82 or 0.6), d), col, nil, trans*0.3 + rnd()*0.08)
+	end
+end
+function B.rock(cf, sx, sy, sz)
+	return P(cf*rot(rnd(-14,14), rnd(0,180), rnd(-14,14)), V(sx,sy,sz), C.r1:Lerp(C.r2, rnd()), M.Rock)
+end
+function B.spire(pos, h, r)
+	for i = 1, 5 do
+		local k = 1-(i-1)*0.16
+		P(CF(pos+V(rnd(-8,8),(i-0.5)*h/5,rnd(-8,8)))*rot(rnd(-6,6),rnd(0,90),rnd(-6,6)), V(r*k,h/5+10,r*k), C.r1:Lerp(C.r2,rnd()), M.Rock)
+	end
+	B.pine(CF(pos+V(0,h,0)))
+end
+function B.ring(g, cf, r, color, speed)
+	local parts = {}
+	for i = 1, 26 do parts[i] = P(cf, V(r*0.14,1.2,1.2), color, M.Neon) end
+	ups[#ups+1] = {area=g, fn=function(t)
+		for i, p in ipairs(parts) do
+			local q = i/26*6.283 + t*speed
+			p.CFrame = cf*CF(cos(q)*r,0,sin(q)*r)*CFrame.Angles(0,-q+1.5708,0)
+		end
+	end}
+end
+function B.eaves(cf, w, d, h, ox, oz, color, trim)
+	local c = cf*CF(0,h/2,0)
+	for k = 0, 3 do
+		local len, half, over = w, d/2, oz
+		if k%2 == 1 then len, half, over = d, w/2, ox end
+		local r = c*rot(0,90*k,0)
+		P(r*CF(0,0,-(half+over/2)), V(len,h,over), color, M.Slate, false, "WedgePart")
+		P(r*CF(0,-h/2,-(half+over)), V(len,0.9,0.9), trim or C.gold, M.Metal)
+	end
+	for _, q in ipairs({{-1,-1,-90},{1,-1,180},{1,1,90},{-1,1,0}}) do
+		local sx, sz = ox, oz
+		if q[3]%180 ~= 0 then sx, sz = oz, ox end
+		P(c*CF(q[1]*(w+ox)/2,0,q[2]*(d+oz)/2)*rot(0,q[3],0), V(sx,h,sz), color, M.Slate, false, "CornerWedgePart")
+		local tip = (c*CF(q[1]*(w/2+ox),-h/2+1.6,q[2]*(d/2+oz))).Position
+		P(CFrame.lookAt(tip, tip+c:VectorToWorldSpace(V(q[1],1.1,q[2]))), V(1.3,1.3,7), trim or C.gold, M.Metal)
+	end
+end
+function B.roof(cf, w, d, h, color, over, trim)
+	local iw, id = w*0.55, d*0.35
+	P(cf*CF(0,h/2,0), V(iw,h,id), color, M.Slate)
+	B.eaves(cf, iw, id, h, (w-iw)/2+over, (d-id)/2+over, color, trim)
+	P(cf*CF(0,h*1.25,-id/4), V(iw,h/2,id/2), color, M.Slate, false, "WedgePart")
+	P(cf*CF(0,h*1.25,id/4)*rot(0,180,0), V(iw,h/2,id/2), color, M.Slate, false, "WedgePart")
+	P(cf*CF(0,h*1.5+0.4,0), V(iw+3,1.4,1.8), trim or C.gold, M.Metal)
+	for _, s in ipairs({-1,1}) do Ball(cf*CF(s*(iw/2+1.5),h*1.5+2,0), V(2.4,4,2.4), trim or C.gold, M.Metal) end
+end
+function B.coil(cf, h)
+	local n = floor(h/1.8)
+	for j = 0, n do
+		local q = j*0.8
+		P(cf*CF(cos(q)*2.1,-h/2+j*h/(n+1),sin(q)*2.1)*CFrame.Angles(0,-q,0), V(0.9,1.6,1.8), C.gold, M.Metal)
+	end
+	local q = (n+1)*0.8
+	Ball(cf*CF(cos(q)*2.6,h/2-1,sin(q)*2.6), V(2.6,2.2,3), C.gold, M.Metal)
+end
+function B.furnish(f, w, d, kind, pal)
+	local function X(x,y,z,sx,sy,sz,color,mat) return P(f*CF(x,y,z), V(sx,sy,sz), color, mat or M.Wood) end
+	if kind == "none" then return end
+	X(0,0.15,3, 10,0.3,d-12, rgb(168,34,34), M.Fabric)
+	if kind == "giuong" then
+		for i = 0, 4 do for _, x in ipairs({-w/2+6,-w/2+16,w/2-16,w/2-6}) do
+			local z = -d/2+6+i*(d-16)/4
+			X(x,1.5,z, 7,0.8,4.5, rgb(75,110,155), M.Fabric)
+			X(x,6,z, 7,0.8,4.5, rgb(150,80,80), M.Fabric)
+			X(x,3.5,z+2.3, 7,7,0.4, C.dark)
+		end end
+	elseif kind == "quan" then
+		for _, x in ipairs({-w/2+14,w/2-14}) do for z = -d/2+14, d/2-10, 13 do
+			X(x,3,z, 9,0.7,6, C.wood)
+			X(x,1.5,z, 1.2,3,1.2, C.dark)
+			Ball(f*CF(x,4.4,z), V(1.6,2,1.6), rgb(120,70,45))
+		end end
+		X(0,2.5,-d/2+7, 26,5,4, C.dark)
+		for x = -11, 11, 4.4 do Ball(f*CF(x,7,-d/2+7), V(2.6,3.4,2.6), rgb(110,60,40)) end
+	elseif kind == "ngai" then
+		for i = 1, 3 do X(0,i*0.6,-d/2+9, 36-i*6,1.2,18-i*3, pal.stone, M.Marble) end
+		X(0,5,-d/2+7, 9,2,6, C.gold, M.Metal)
+		X(0,10,-d/2+4.5, 11,12,1.2, C.gold, M.Metal)
+		for _, x in ipairs({-5,5}) do
+			X(x,6.5,-d/2+7, 1.4,3,6, C.gold, M.Metal)
+			Ball(f*CF(x*1.2,16.5,-d/2+4.5), V(3,3,3), C.gold, M.Metal)
+		end
+		Cyl(f*CF(0,17,-d/2+1.8)*rot(90,0,0), 0.6, 24, C.gold, M.Metal)
+		Cyl(f*CF(0,17,-d/2+2.3)*rot(90,0,0), 0.6, 18, pal.col)
+		Ball(f*CF(0,17,-d/2+2.8), V(6,6,1.5), rgb(120,235,190), M.Neon)
+		for _, x in ipairs({-w*0.28,w*0.28}) do
+			for _, z in ipairs({-d/5,d/6}) do
+				Cyl(f*CF(x,13,z), 26, 4, pal.col, nil, true)
+				B.coil(f*CF(x,13,z), 24)
+			end
+			B.burner(f*CF(x/2,0,-d/4))
+			light(Ball(f*CF(x/2,22,0), V(5,4,5), rgb(255,190,100), M.Neon), rgb(255,195,120), 45)
+		end
+	else
+		for i = 0, 7 do for j = 0, 3 do
+			X(-w/2+7+i*(w-14)/7,0.6,-d/2+14+j*(d-22)/3, 3,0.8,3, rgb(190,150,70), M.Fabric)
+		end end
+		X(0,3,-d/2+5, 18,1,5, C.dark)
+		B.burner(f*CF(0,0,-d/2+10))
+	end
+	X(0,11,-d/2+1, 12,11,0.3, C.paper, M.SmoothPlastic)
+end
+function B.hall(g, cf, o)
+	local pal = o.pal or DAO
+	local w, d, h = o.w or 90, o.d or 62, o.h or 24
+	local rc, cy = o.roof or pal.roof, 3+h/2
+	local function wall(x,y,z,sx,sy,sz) P(cf*CF(x,y,z), V(sx,sy,sz), pal.wall, M.WoodPlanks, true) end
+	P(cf*CF(0,1.5,0), V(w+16,3,d+16), pal.stone, M.Marble, true)
+	P(cf*CF(0,0.5,d/2+13), V(28,1,4), pal.stone, M.Marble, true)
+	P(cf*CF(0,1,d/2+9.5), V(28,2,3), pal.stone, M.Marble, true)
+	wall(0,cy,-d/2, w,h,1.5)
+	wall(-w/2,cy,0, 1.5,h,d)
+	wall(w/2,cy,0, 1.5,h,d)
+	for _, s in ipairs({-1,1}) do
+		wall(s*(w+18)/4,cy,d/2, (w-18)/2,h,1.5)
+		local x = s*w*0.33
+		P(cf*CF(x,3+h/2,d/2+0.9), V(w*0.14,h*0.45,0.3), rgb(255,195,110), M.Neon)
+		for j = -1, 1 do
+			P(cf*CF(x+j*w*0.035,3+h/2,d/2+1.15), V(0.4,h*0.45,0.3), C.dark, M.Wood)
+			P(cf*CF(x,3+h/2+j*h*0.11,d/2+1.15), V(w*0.14,0.4,0.3), C.dark, M.Wood)
+		end
+	end
+	wall(0,3+h-(h-14)/2,d/2, 18,h-14,1.5)
+	for i = -3, 3 do
+		local x = i*(w+6)/6
+		if i ~= 0 then
+			Cyl(cf*CF(x,cy,d/2+4), h, 2.6, pal.col, nil, true)
+			Cyl(cf*CF(x,3.6,d/2+4), 1.2, 4, pal.trim, M.Metal)
+			Cyl(cf*CF(x,2.4+h,d/2+4), 1.2, 3.6, pal.trim, M.Metal)
+		end
+		Cyl(cf*CF(x,cy,-d/2-4), h, 2.6, pal.col, nil, true)
+	end
+	for i = -floor(w/18), floor(w/18) do
+		P(cf*CF(i*9,1.8+h,d/2+2.6), V(1.8,2,4.6), pal.jroof, M.Wood)
+		P(cf*CF(i*9,3+h-0.3,d/2+3.4), V(3.4,0.6,6), pal.trim, M.Metal)
+	end
+	P(cf*CF(0,3+h+0.6,0), V(w+10,1.2,d+10), rgb(90,50,35), M.Wood, true)
+	local y, k = 3+h+1.2, 1
+	for t = 2, o.tiers or 1 do
+		B.eaves(cf*CF(0,y,0), w*k+4, d*k+4, 6, 9, 9, rc, pal.trim)
+		k = k*0.68
+		P(cf*CF(0,y+7.5,0), V(w*k,15,d*k), pal.wall, M.WoodPlanks)
+		for i = -2, 2 do P(cf*CF(i*w*k*0.18,y+10,d*k/2+0.2), V(w*k*0.11,6,0.3), rgb(255,195,110), M.Neon) end
+		y = y+15
+	end
+	B.roof(cf*CF(0,y,0), w*k+4, d*k+4, math.max(10,13*k), rc, 9, pal.trim)
+	if o.name then board(cf*CF(0,h-0.2,d/2+5.4), 30, 6, o.name, pal) end
+	light(Ball(cf*CF(0,h+1,0), V(3,2,3), rgb(255,205,140), M.Neon), rgb(255,205,150), 50)
+	local old = cur
+	cur = g.detail
+	B.furnish(cf*CF(0,3,0), w, d, o.furn, pal)
+	cur = old
+	pause()
+end
+function B.tower(g, cf, o)
+	local pal = o.pal or MA
+	local w, d, floors = o.w or 60, o.d or 46, o.floors or 4
+	local fh = 14
+	P(cf*CF(0,1.5,0), V(w+16,3,d+16), pal.stone, M.Marble, true)
+	P(cf*CF(0,0.6,d/2+12), V(24,1,8), pal.stone, M.Marble, true)
+	local y = 3
+	for f = 1, floors do
+		local k = 1-(f-1)*0.13
+		local fw, fd = w*k, d*k
+		P(cf*CF(0,y+fh/2,0), V(fw,fh,fd), pal.wall, M.WoodPlanks, true)
+		for _, x in ipairs({-fw/2,fw/2}) do
+			for _, z in ipairs({-fd/2,fd/2}) do Cyl(cf*CF(x,y+fh/2,z), fh, 2.4, pal.col, nil, true) end
+		end
+		for i = -2, 2 do
+			P(cf*CF(i*fw*0.2,y+fh*0.55,fd/2+0.3), V(fw*0.12,fh*0.4,0.3), rgb(255,90,40), M.Neon)
+		end
+		if f == 1 then P(cf*CF(0,y+fh*0.35,fd/2+0.4), V(fw*0.2,fh*0.7,0.6), pal.col, M.Wood) end
+		furnish_ma(cf*CF(0,y,0), fw, fd, f)
+		y = y+fh
+		if f < floors then
+			P(cf*CF(0,y+0.5,0), V(fw+4,1.2,fd+4), pal.trim, M.Metal, true)
+			local st = cf*CF(0,y,fd/2-3)
+			for i = 0, 5 do P(st*CF(-fw*0.25+i*2,i*0.5,-i*2.4), V(7,0.6,2.2), pal.stone, M.Marble, true) end
+		end
+		eaves_ma(cf*CF(0,y+1,0), fw, fd, 3.5, 6, 6, pal.jroof, pal.trim)
+		y = y+3.5
+	end
+	B.roof(cf*CF(0,y+1,0), w*0.8, d*0.8, 9, pal.roof, 6, pal.trim)
+	Ball(cf*CF(0,y+14,0), V(4,6,4), pal.trim, M.Metal)
+	if o.name then board(cf*CF(0,fh*0.75+3,d/2+4.6), 30, 6, o.name, pal) end
+	light(Ball(cf*CF(0,4,0), V(3,2,3), rgb(255,90,40), M.Neon), rgb(255,90,40), 40)
+	pause()
+end
+function furnish_ma(f, w, d, floor)
+	local function X(x,y,z,sx,sy,sz,color,mat) return P(f*CF(x,y,z), V(sx,sy,sz), color, mat or M.Wood) end
+	X(0,0.2,0, w-6,0.3,d-6, rgb(70,22,30), M.Fabric)
+	X(-w/2+6,3.2,-d/2+6, 8,1,6, rgb(100,30,50), M.Fabric)
+	X(w/2-6,3.2,-d/2+6, 1.2,6,1.2, C.dark)
+	for _, x in ipairs({-w/2+4,w/2-4}) do
+		X(x,5,d/2-4, 1,8,1, C.dark)
+		Ball(f*CF(x,9.3,d/2-4), V(2.2,2.2,2.2), rgb(255,120,40), M.Neon)
+	end
+	if floor == 1 then
+		X(0,2.5,0, 14,4,5, rgb(50,18,26))
+		X(0,5.2,0, 2,0.8,2, rgb(255,180,90), M.Neon)
+	else
+		X(-w/4,2,0, 8,3,4, rgb(44,20,40))
+		X(w/4,2,0, 3,1,8, rgb(30,14,26))
+	end
+	for i = 0, 3 do X(-w/2+6+i*(w-12)/3,0.9,d/2-6, 2.6,1.2,2.6, rgb(90,40,60), M.Fabric) end
+end
+function eaves_ma(cf, w, d, h, ox, oz, color, trim)
+	B.eaves(cf, w, d, h, ox, oz, color, trim)
+end
+function B.paifang(cf, text, s, pal)
+	s, pal = s or 1, pal or DAO
+	for _, x in ipairs({-14,14}) do
+		Cyl(cf*CF(x*s,11*s,0), 22*s, 2.6*s, pal.col, nil, true)
+		P(cf*CF(x*s,1,0), V(4.5*s,2,4.5*s), pal.stone, M.Marble, true)
+	end
+	P(cf*CF(0,21*s,0), V(34*s,2.2*s,3*s), pal.trim, M.Metal)
+	B.roof(cf*CF(0,22.5*s,0), 32*s, 6*s, 5*s, pal.jroof, 3*s, pal.trim)
+	board(cf*CF(0,17*s,0), 24*s, 5.5*s, text, pal)
+end
+function B.gate(cf, text, dest, instant, pal)
+	pal = pal or DAO
+	for _, x in ipairs({-8,8}) do Cyl(cf*CF(x,7,0), 14, 2, pal.col, nil, true) end
+	P(cf*CF(0,14.5,0), V(20,1.6,2.4), pal.trim, M.Metal)
+	board(cf*CF(0,17,0), 16, 3.4, text, pal)
+	local veil = P(cf*CF(0,7,0), V(14,13,0.4), instant and rgb(190,100,255) or C.cyan, M.ForceField)
+	emitter(veil, veil.Color, 15, 1, 1.5, 3)
+	portals[#portals+1] = {pos=(cf*CF(0,4,0)).Position, dest=dest, instant=instant, armed=false}
+end
+function B.pagoda(cf, tiers, pal)
+	pal = pal or DAO
+	for i = 0, tiers-1 do
+		local w = 34-i*2.6
+		P(cf*CF(0,7.5+i*15,0), V(w,15,w), pal.wall, M.WoodPlanks, true)
+		for _, s in ipairs({-1,1}) do
+			P(cf*CF(0,7+i*15,s*(w/2+0.2)), V(w*0.35,7,0.3), rgb(255,195,110), M.Neon)
+			P(cf*CF(s*(w/2+0.2),7+i*15,0), V(0.3,7,w*0.35), rgb(255,195,110), M.Neon)
+		end
+		B.eaves(cf*CF(0,13+i*15,0), w, w, 4, 8, 8, pal.jroof, pal.trim)
+		pause()
+	end
+	Cyl(cf*CF(0,tiers*15+9,0), 18, 2, pal.trim, M.Metal)
+	Ball(cf*CF(0,tiers*15+20,0), V(6,8,6), C.gold, M.Neon)
+end
+function B.cauldron(cf)
+	Cyl(cf*CF(0,0.5,0), 1, 30, rgb(70,60,80), M.Slate, true)
+	Cyl(cf*CF(0,1.05,0), 0.1, 24, rgb(255,150,60), M.Neon).Transparency = 0.7
+	for i = 0, 3 do
+		local c = cf*rot(0,i*90+45,0)*CF(0,0,-14)
+		Cyl(c*CF(0,7,0), 14, 2, C.red, nil, true)
+		B.coil(c*CF(0,7,0), 12)
+		Ball(c*CF(0,15.5,0), V(2.6,2.6,2.6), rgb(255,170,60), M.Neon)
+	end
+	for i = 0, 7 do -- hồ lô đan dược
+		local c = cf*rot(0,i*45,0)*CF(0,1,-10.5)
+		Ball(c*CF(0,0.9,0), V(1.7,1.7,1.7), rgb(190,130,60), M.Wood)
+		Ball(c*CF(0,2.1,0), V(1.1,1.1,1.1), rgb(190,130,60), M.Wood)
+		P(c*CF(0,2.8,0), V(0.35,0.5,0.35), C.red)
+	end
+	for _, x in ipairs({-5,5}) do P(cf*CF(x,8,0), V(1,3,3), C.gold, M.Metal) Ball(cf*CF(x*1.15,9.5,0), V(1.6,1.6,1.6), C.gold, M.Metal) end
+	for i = 0, 2 do Cyl(cf*CF(cos(i*2.09)*3,1.5,sin(i*2.09)*3), 3, 1.4, rgb(90,70,45), M.Metal) end
+	Cyl(cf*CF(0,6,0), 6, 9, rgb(128,98,56), M.Metal, true)
+	Cyl(cf*CF(0,9.3,0), 0.8, 10.4, C.gold, M.Metal)
+	local fire = Ball(cf*CF(0,10,0), V(6,2,6), rgb(255,120,40), M.Neon)
+	emitter(fire, rgb(255,160,70), 14, 2.2, 1.4, 7)
+	light(fire, rgb(255,130,50), 24)
+	local pos = (cf*CF(0,4,0)).Position
+	zone(pos, 13, "Lò luyện đan - mỗi mẻ cần 3 linh thảo", function()
+		return {{"Luyện đan (đang có "..my.herbs.." linh thảo)", function() act("refine", pos) end}}
+	end)
+end
+function B.sword(cf, sp, sc)
+	local list = {}
+	local function X(x,y,z,sx,sy,sz,color,mat,r)
+		list[#list+1] = P(cf*CF(x*sc,y*sc,z*sc)*(r or CF()), V(sx*sc,sy*sc,sz*sc), color, mat or M.Metal)
+	end
+	local c, a, k = sp[3], sp[4], sp[5]
+	X(0,1.3,0, 0.4,2,0.4, C.dark, M.Fabric)
+	X(0,2.55,0, 0.75,0.55,0.75, a)
+	X(0,0.1,0, 1.9,0.45,0.55, a)
+	for _, s in ipairs({-1,1}) do X(s*1.05,-0.2,0, 0.35,1.1,0.4, a, nil, rot(0,0,s*35)) end
+	X(0,0.1,-0.32, 0.5,0.5,0.2, c, M.Neon, rot(0,0,45))
+	if k == 2 then
+		for i = 0, 6 do
+			local s = i%2 == 0 and 1 or -1
+			X(s*0.18,-0.8-i*1.1,0, 0.75,1.3,0.18, c, nil, rot(0,0,s*14))
+		end
+	else
+		X(0,-4.2,0, k == 5 and 1.35 or 0.85,8,0.18, c)
+		X(0,-4,0, 0.16,7.2,0.24, a, M.Neon)
+		if k == 3 then
+			for i = 1, 5 do for _, s in ipairs({-1,1}) do X(s*0.55,-1.2-i*1.25,0, 0.5,0.5,0.14, c, nil, rot(0,0,45)) end end
+		elseif k == 4 then
+			for i = 1, 6 do
+				local s = i%2 == 0 and 1 or -1
+				X(s*0.65,-1-i*1.05,0, 0.22,1.6,0.14, a, M.Neon, rot(0,0,s*35))
+			end
+		end
+	end
+	X(0,-8.25,0, 0.62,0.62,0.17, c, nil, rot(0,0,45))
+	return list
+end
+
+---------------- BỐ CỤC CÁC PHONG ----------------
+local W = {}
+local MAC = O*CF(-6000,0,400)
+for k, a in pairs({uyen={3000,-1000,260,"Thiên Uyển Tông"}, makiem={250,-720,120,"Ma Kiếm Các"}, tuco={-560,-260,120,"Ma Thư Các"}, trungco={430,-170,110,"Trùng Các"}, baoco={-300,-880,115,"Ma Bảo Các"}, huyet={430,-900,120,"Huyết Trì"}, malao={-900,-50,130,"Ma Lao"}, luyan={360,115,120,"Luyện Đan Ma"}, ma={0,0,200,"Ma Môn"}, madich={-390,60,160,"Ma Dịch"}, madien={0,-470,260,"Vạn Ma Điện"},
+	dauma={430,-470,150,"Đấu Trường Ma"}, mato={0,-900,150,"Ma Tổ Địa"}, trai={-520,-560,150,"Trại Đạo Tông"}}) do
+	AREA[k] = {cf=MAC*CF(a[1]*1.3,0,a[2]*1.3), x=a[1]*1.3, z=a[2]*1.3, r=a[3]*1.3, name=a[4], need=1, ma=k~="trai"}
+end
+for k, a in pairs({
+	trac={0,0,420,100,"Trắc Linh Đài",1}, son={0,0,0,170,"Sơn Môn",1}, tap={-560,60,-180,230,"Khu Tạp Dịch",1},
+	tuyen={-920,20,340,180,"Linh Tuyền",1}, yphuc={330,20,240,110,"Y Phục Các",1}, ngoai={440,140,-520,240,"Ngoại Môn",2},
+	baocac={820,150,-480,115,"Tàng Bảo Các",2}, noi={-300,260,-960,280,"Nội Môn",3}, tldien={-620,300,-1300,120,"Trưởng Lão Điện",3},
+	dotpha={-950,340,-820,130,"Đài Đột Phá",1}, dau={880,200,-80,150,"Đấu Trường",2}, thu={-880,420,-1420,140,"Tàng Thư Các",2},
+	kiem={920,280,-940,140,"Kiếm Linh Các",2}, nguyethoa={920,300,-1260,115,"Nguyệt Hoa Các",2}, nghi={450,440,-1150,60,"Lưng Chừng Núi",3},
+	chinh={200,640,-1750,270,"Chính Điện",3}, thantu={-420,700,-1900,140,"Thần Tử Điện",3}, thanh={820,760,-2100,130,"Thánh Điện",3}, lang={200,660,-2200,130,"Lăng Lão Tổ",3},
+}) do AREA[k] = {cf=O*CF(a[1]*1.35,a[2],a[3]*1.35), x=a[1]*1.35, z=a[3]*1.35, r=a[4]*1.35, name=a[5], need=a[6]} end
+local function group(center, r)
+	local core = Instance.new("Folder", world)
+	local detail = Instance.new("Folder", core)
+	local g = {pos=center, r=r, core=core, detail=detail, near=true}
+	cull[#cull+1] = g
+	cur = core
+	return g
+end
+local function tiles(cf, r, y, a, b)
+	local step = MAY_YEU and 30 or 22
+	local n = floor(r/step)
+	for i = -n, n do
+		for j = -n, n do
+			if (i*i+j*j)*step*step <= r*r then
+				P(cf*CF(i*step,y,j*step), V(step-1,0.3,step-1), (i+j)%2 == 0 and a or b, M.Brick, true)
+			end
+		end
+	end
+	pause()
+end
+local function plateau(key)
+	local A = AREA[key]
+	local c, r, pal = A.cf, A.r, A.ma and MA or DAO
+	A.g = group(c.Position, r)
+	Cyl(c*CF(0,-6,0), 12, r*2, key == "tuyen" and rgb(62,126,96) or pal.ground, A.ma and M.Slate or M.Grass, true)
+	Cyl(c*CF(0,0.15,0), 0.3, r*1.5, pal.tile2, M.Cobblestone, true)
+	if key ~= "tuyen" then tiles(c, r*0.72, 0.45, pal.tile1, pal.tile2) end
+	for i = 1, 4 do
+		Cyl(c*CF(rnd(-8,8),-12-(i-0.5)*r*0.28,rnd(-8,8)), r*0.28+4, r*2*(1-i*0.17), C.r1:Lerp(C.r2,i/4), M.Slate)
+	end
+	for i = 1, floor(r/10) do
+		local q = rnd()*6.283
+		B.rock(c*CF(cos(q)*r*0.93,-rnd(35,75),sin(q)*r*0.93), rnd(30,60), rnd(40,70), rnd(30,60))
+	end
+	for i = 0, 9 do
+		local q = i*0.628+0.26
+		local edge = c*CF(cos(q)*(r-9),0,sin(q)*(r-9))
+		if A.ma then
+			P(edge*CF(0,9,0)*rot(sin(q)*15,0,-cos(q)*15), V(4,rnd(16,30),4), rgb(24,18,28), M.Basalt, false, "WedgePart")
+		else B.pine(edge) end
+	end
+	if A.ma then
+		for i = 1, 6 do
+			local q, col = i*1.05, i%2 == 0 and rgb(140,60,255) or rgb(90,255,140)
+			local f = Ball(c*CF(cos(q)*r*0.6,rnd(12,20),sin(q)*r*0.6), V(2.4,3.4,2.4), col, M.Neon, 0.25)
+			emitter(f, col, 14, 2, 1.2, 3)
+			if i%2 == 0 then light(f, col, 34) end
+		end
+	end
+	for i = 1, (MAY_YEU and 2 or 4) do
+		local q = rnd()*6.283
+		B.cloud(c.Position+V(cos(q)*(r+40),-rnd(30,120),sin(q)*(r+40)), rnd(90,160), 0.4)
+	end
+	for i = 1, 4 do
+		local q = i*1.57+0.7
+		local m = P(c*CF(cos(q)*(r+14),-18,sin(q)*(r+14)), V(56,6,56), C.paper)
+		m.Transparency = 1
+		emitter(m, A.ma and rgb(120,60,140) or rgb(240,246,250), 2, 10, 14, 2, true).LightEmission = 0.3
+	end
+	spots[key] = (c*CF(0,6,0)).Position
+	pause()
+end
+local function stair(a, b, n, first)
+	local A, Bz = AREA[a], AREA[b]
+	local pa, pb, pal = A.cf.Position, Bz.cf.Position, MA
+	local dir = ((pb-pa)*V(1,0,1)).Unit
+	local s, e = pa+dir*(A.r-6), pb-dir*(Bz.r-6)
+	local run, dy = ((e-s)*V(1,0,1)).Magnitude, e.Y-s.Y
+	n = n or math.max(math.ceil(math.abs(dy)/0.7), floor(run/4), 3)
+	local dep, rise = run/n, dy/n
+	local side = CFrame.lookAt(V(0,0,0), dir).RightVector
+	local every = math.max(1, floor(80/dep))
+	cur = world
+	for i = 1, n do
+		local p = s + dir*((i-0.5)*dep) + V(0, i*rise-0.7, 0)
+		P(CFrame.lookAt(p, p+dir), V(30,1.5,dep+0.2), i%2 == 0 and pal.stone or pal.tile2, M.Marble, true)
+		if i % every == floor(every/2) then
+			for _, x in ipairs({-18,18}) do B.lamp(CF(p+side*x+V(0,0.2,0)), x < 0) end
+			for _, x in ipairs({-30,30}) do B.rock(CF(p+side*x+V(0,-32,0)), rnd(24,36), rnd(36,52), rnd(24,36)) end
+		end
+		pause()
+	end
+	local mid = (s+e)/2
+	if math.abs(dy) > 2 then
+		local up = dy >= 0 and dir or -dir
+		local w = V(mid.X, mid.Y-1.2, mid.Z)
+		P(CFrame.lookAt(w, w+up)*rot(0,180,0), V(44,math.abs(dy),run), C.r1, M.Slate, false, "WedgePart")
+	end
+	local low = math.min(s.Y, e.Y)
+	local c = V(mid.X, low-91, mid.Z)
+	P(CFrame.lookAt(c, c+dir), V(30,176,run), C.r1:Lerp(C.r2,0.4), M.Slate)
+	B.cloud(V(mid.X, low-30, mid.Z)+side*90, 130, 0.45)
+	if first then climbs[#climbs+1] = {s=s, dir=dir, n=n, dep=dep, first=first} end
+	local need = (b == "ngoai" and 2) or (b == "noi" and 3)
+	if need then
+		local q = e - dir*3 + V(0,15,0)
+		rankSeals[#rankSeals+1] = {part=P(CFrame.lookAt(q, q+dir), V(34,32,1), rgb(255,200,80), M.ForceField, true), need=need}
+	end
+end
+function W.openRanks(all)
+	for _, q in ipairs(rankSeals) do
+		local open = all or my.rank >= q.need
+		q.part.CanCollide, q.part.Transparency = not open, open and 1 or 0
+	end
+end
+local function at(key, x, y, z) return (AREA[key].cf*CF(x,y,z)).Position end
+local function toward(key, x, z) -- cửa nhà quay về giữa khu
+	local c = AREA[key].cf
+	return facing((c*CF(x,0,z)).Position, c.Position)*rot(0,180,0)
+end
+local function person(key, x, z, style, name)
+	local c = AREA[key].cf
+	return N.npc(facing((c*CF(x,0,z)).Position, c.Position), style, name)
+end
+local function seat(pos, center)
+	local c = CF(pos)
+	Cyl(c*CF(0,1.2,0), 2.4, 9, rgb(195,170,255), M.Glass, true)
+	for i = 1, 4 do
+		local q = i*1.57+0.8
+		local p = P(c*CF(cos(q)*6,3,sin(q)*6)*rot(rnd(-25,25),rnd(0,90),rnd(-25,25)), V(1.6,rnd(5,9),1.6), rgb(185,150,255):Lerp(C.cyan,rnd()), M.Glass)
+		p.Transparency = 0.2
+	end
+	zone((c*CF(0,5,0)).Position, 8, "Thạch anh tụ linh", function()
+		return {{"Ngồi lên tu luyện", function() act("sit", (c*CF(0,4,0)).Position, center) end}}
+	end)
+end
+local function boss(g, key, x, z, name, nextRank, needRealm)
+	local old, last = cur, -100
+	cur = g.detail
+	local n = person(key, x, z, "chu", name.."\nPhong Chủ")
+	cur = old
+	zone(n.root.Position, 11, name..": Đạo hữu chăm chỉ tu hành.", function()
+		local o = {{"Nhận bổng lộc (+200 KN)", function()
+			if os.clock()-last < 60 then toast("Chờ 1 phút nữa") return end
+			last = os.clock()
+			my.money = my.money+200
+			refresh()
+		end}}
+		if nextRank and my.rank == nextRank-1 then
+			o[2] = {"Xin lên "..RANKS[nextRank].." (cần "..REALMS[needRealm]..")", function()
+				if my.realm < needRealm then toast("Tu vi chưa đủ") return end
+				my.rank, S.zone = nextRank, false
+				W.openRanks()
+				refresh()
+				announce("Trở thành đệ tử "..RANKS[nextRank])
+			end}
+		end
+		return o
+	end)
+end
+function W.seller(g, cf, style, name, title, opts) -- quầy trong nhà
+	local old = cur
+	cur = g.detail
+	P(cf*CF(0,4.5,0), V(16,3,4), C.dark, M.Wood, true)
+	N.npc(cf*CF(0,3,-5)*rot(0,180,0), style, name)
+	for i = -2, 2 do
+		local q = Ball(cf*CF(i*3,6.8,0), V(1.4,1.4,1.4), Color3.fromHSV((i+3)/6,0.6,1), M.Neon)
+		emitter(q, q.Color, 3, 0.5, 1.5, 1)
+	end
+	zone((cf*CF(0,6,7)).Position, 11, title, opts)
+	cur = old
+end
+W.armors = {{"Thiết Giáp",1000,0.05},{"Huyền Thiết Giáp",3000,0.12},{"Long Lân Giáp",6000,0.2}}
+function W.armorOpts()
+	local o = {}
+	for _, q in ipairs(W.armors) do
+		o[#o+1] = {q[1].." - "..q[2].." KN (+"..floor(q[3]*100+0.5).."% đột phá)", function()
+			if my.armor >= q[3] then toast("Đang mặc giáp tốt hơn") return end
+			if pay(q[2]) then my.armor = q[3] act("apply") toast("Đã mặc "..q[1]) end
+		end}
+	end
+	return o
+end
+function W.shop(list, key, verb) -- học công pháp / mua đồ
+	local o = {}
+	for _, q in ipairs(list) do
+		o[#o+1] = {q[2].." - "..q[3].." KN"..(q[4] and " ("..q[4]..")" or ""), function()
+			if my[key][q[1]] then toast("Đã có rồi") return end
+			if pay(q[3]) then my[key][q[1]] = true toast(verb.." "..q[2]) end
+		end}
+	end
+	return o
+end
+function W.cottage(g, cf, price, need)
+	local function X(x,y,z,sx,sy,sz,color,mat,solid) return P(cf*CF(x,y,z), V(sx,sy,sz), color, mat or M.WoodPlanks, solid ~= false) end
+	X(0,0.75,0, 40,1.5,32, C.stone, M.Marble)
+	X(0,0.4,18, 12,0.8,4, C.stone, M.Marble)
+	X(0,8.5,-14, 34,14,1, C.paper)
+	for _, s in ipairs({-1,1}) do
+		X(s*17,8.5,0, 1,14,29, C.paper)
+		X(s*11.5,8.5,14, 11,14,1, C.paper)
+		Cyl(cf*CF(s*17,8.5,14.6), 14, 1.6, C.red)
+		Cyl(cf*CF(s*17,8.5,-14.6), 14, 1.6, C.red)
+	end
+	X(0,14,14, 12,3,1, C.dark)
+	B.roof(cf*CF(0,15.5,0), 38, 32, 7, DAO.roof, 4)
+	local old = cur
+	cur = g.detail
+	X(-10,2.6,-7, 9,2,13, C.wood)
+	X(-10,3.9,-7, 8,0.8,12, rgb(75,110,155), M.Fabric, false)
+	X(9,4,-9, 8,0.6,6, C.dark)
+	light(Ball(cf*CF(0,13,0), V(2.5,2,2.5), rgb(255,200,130), M.Neon), rgb(255,200,140), 28)
+	cur = old
+	local sign = board(cf*CF(0,14,15), 14, 3, "NHÀ BÁN - "..price.." KN")
+	local owned = false
+	local door = (cf*CF(0,6,6)).Position
+	zone(door, 12, "Nhà đệ tử "..RANKS[need], function()
+		if not owned then
+			return {{"Mua nhà ("..price.." KN)", function()
+				if my.rank < need then toast("Phải là đệ tử "..RANKS[need]) return end
+				if not pay(price) then return end
+				owned, my.home, S.zone = true, door, false
+				setText(sign, "NHÀ CỦA "..lp.DisplayName)
+				toast("Đã mua nhà, bấm Về nhà để về")
+			end}}
+		end
+		return {{"Nghỉ ngơi (tu nhanh 90 giây)", function() my.buff, my.home = os.clock()+90, door toast("Tinh thần sảng khoái") end}}
+	end)
+	pause()
+end
+function W.tower(cf, title, rc, key, F)
+	local w, H = 72, 24
+	seals[key] = {}
+	P(cf*CF(0,1,0), V(w+16,2,w+16), C.stone, M.Marble, true)
+	P(cf*CF(0,0.5,w/2+10), V(28,1,4), C.stone, M.Marble, true)
+	for f = 1, F do
+		local y, s = 2+(f-1)*H, (f%2 == 1) and -1 or 1
+		local function X(x,yy,z,sx,sy,sz,color,mat) return P(cf*CF(x,yy,z), V(sx,sy,sz), color or DAO.wall, mat or M.WoodPlanks, true) end
+		if f > 1 then
+			local hs = -s
+			X(-hs*6,y-0.5,0, w-12,1,w)
+			X(hs*(w/2-6),y-0.5,-28.25, 12,1,15.5)
+			X(hs*(w/2-6),y-0.5,29.5, 12,1,13)
+		end
+		X(0,y+H/2-1,-w/2, w,H-2,1.5)
+		X(-w/2,y+H/2-1,0, 1.5,H-2,w)
+		X(w/2,y+H/2-1,0, 1.5,H-2,w)
+		if f == 1 then
+			for _, x in ipairs({-1,1}) do X(x*(w+18)/4,y+H/2-1,w/2, (w-18)/2,H-2,1.5) end
+		end
+		for _, x in ipairs({-w/2-2,w/2+2}) do
+			for _, z in ipairs({-w/2-2,w/2+2}) do Cyl(cf*CF(x,y+H/2,z), H, 3, C.red) end
+		end
+		B.eaves(cf*CF(0,y+H-5,0), w+2, w+2, 5, 10, 10, rc)
+		light(Ball(cf*CF(0,y+H-4,0), V(3,3,3), rgb(255,200,130), M.Neon), rgb(255,200,140), 45)
+		if f < F then
+			for i = 1, H do X(s*(w/2-6), y+i/2, 22-(i-0.5)*1.8, 10,i,1.8, C.dark, M.Wood) end
+			X(s*(w/2-11.6), y+(H-1)/2, 0.6, 1,H-1,43, C.dark, M.Wood)
+			seals[key][f+1] = X(s*(w/2-6), y+8, 23, 11,16,0.6, rgb(255,210,90), M.ForceField)
+		end
+		pause()
+	end
+	B.roof(cf*CF(0,2+F*H,0), w+6, w+6, 17, rc, 9)
+	Ball(cf*CF(0,F*H+35,0), V(6,12,6), C.gold, M.Metal)
+	board(cf*CF(0,H-3,w/2+2), 34, 7, title)
+end
+function W.openSeals(key, upto)
+	for f, q in pairs(seals[key] or {}) do
+		if f <= upto then q.CanCollide, q.Transparency = false, 1 end
+	end
+end
+function W.ship(cf)
+	local old = cur
+	local m = Instance.new("Model", old)
+	cur = m
+	local function X(x,y,z,sx,sy,sz,color,mat) return P(cf*CF(x,y,z), V(sx,sy,sz), color, mat) end
+	X(0,0,0, 40,14,120, C.wood, M.WoodPlanks)
+	P(cf*CF(0,0,-80)*rot(0,0,180), V(40,14,40), C.wood, M.WoodPlanks, false, "WedgePart")
+	X(0,8,0, 46,2,124, C.gold, M.Metal)
+	X(0,18,32, 28,18,34, DAO.wall, M.WoodPlanks)
+	B.roof(cf*CF(0,27,32), 30, 36, 7, DAO.gold, 4)
+	for _, z in ipairs({-38,-6}) do
+		X(0,42,z, 3,66,3, C.dark, M.Wood)
+		X(0,48,z, 48,36,2, rgb(225,205,165), M.Fabric)
+	end
+	cur = old
+	m.WorldPivot = cf
+	ups[#ups+1] = {fn=function(t) m:PivotTo(cf + V(0,sin(t*0.7+cf.X)*4,0)) end}
+end
+
+---------------- DỰNG NÚI ----------------
+for i, k in ipairs({"ma","madich","madien","dauma","mato","trai","uyen","tuco","trungco","baoco","huyet","malao","luyan","makiem"}) do
+	topText.Text = "Đang dựng Ma Tông... "..floor(i/14*50).."%"
+	safe("núi "..k, function() plateau(k) end)
+end
+for _, k in ipairs({"ma","madich","madien","dauma","mato","tuco","trungco","baoco","huyet","malao","luyan"}) do -- BƯỚC 2: dung nham trên sườn
+	local A = AREA[k]
+	if A and A.g then
+		cur = A.g.detail
+		for i = 1, 5 do
+			local q = i*1.256+0.3
+			local top = A.cf*CF(cos(q)*(A.r*0.82),-4,sin(q)*(A.r*0.82))
+			local bottom = A.cf*CF(cos(q)*(A.r*1.05),-70,sin(q)*(A.r*1.05))
+			local lava = P(CFrame.lookAt((top.Position+bottom.Position)/2, bottom.Position), V(5,0.6,(bottom.Position-top.Position).Magnitude), rgb(255,90,20), M.Neon)
+			lava.Transparency = 0.1
+			emitter(lava, rgb(255,160,60), 12, 2.4, 1.6, 4, true)
+			light(lava, rgb(255,110,40), 30)
+			ups[#ups+1] = {area=A.g, fn=function(t)
+				lava.Color = rgb(255, 80+sin(t*2+i)*40, 20)
+			end}
+		end
+		local pool = P(A.cf*CF(0,-6.5,0), V(A.r*0.5,0.4,A.r*0.5), rgb(255,80,20), M.Neon)
+		pool.Transparency = 0.3
+		emitter(pool, rgb(255,140,50), 10, 3, 2, 3, true)
+	end
+end
+for _, l in ipairs({{"ma","madich"},{"ma","madien"},{"madien","dauma"},{"madien","mato"},{"ma","tuco"},{"ma","trungco"},{"ma","luyan"},{"madien","baoco"},{"mato","huyet"},{"tuco","malao"},{"madien","makiem"}}) do
+	safe("cầu "..l[2], function() stair(l[1], l[2]) end)
+end
+spots.ma, spots.madien, spots.madich = at("ma",0,6,70), at("madien",0,6,0), at("madich",0,6,0)
+spots.dauma, spots.mato, spots.trai = at("dauma",0,6,120), at("mato",0,6,50), at("trai",0,6,100)
+spots.uyen = at("uyen",0,6,0)
+spots.tuco, spots.trungco, spots.baoco = at("tuco",0,6,80), at("trungco",0,6,70), at("baoco",0,6,70)
+spots.huyet, spots.malao, spots.luyan = at("huyet",0,6,70), at("malao",0,6,60), at("luyan",0,6,70)
+spots.makiem = at("makiem",0,6,60)
+local MA_KEYS = {makiem=true,ma=true,madich=true,madien=true,dauma=true,mato=true,trai=true,uyen=true,tuco=true,trungco=true,baoco=true,huyet=true,malao=true,luyan=true}
+BUILD_PATH = nil
+do
+local ORDER = {"trac","son","tap","tuyen","yphuc","ngoai","baocac","noi","tldien","dotpha","dau","thu","kiem","nguyethoa","nghi","chinh","lang","thantu","thanh"}
+for i, k in ipairs(ORDER) do
+	topText.Text = "Đang dựng tông môn... "..floor(i/#ORDER*50).."%"
+	safe("núi "..k, function() plateau(k) end)
+end
+for _, l in ipairs({{"trac","son"},{"son","tap"},{"tap","tuyen"},{"son","ngoai"},{"son","yphuc"},{"ngoai","noi"},{"ngoai","dau"},
+	{"ngoai","kiem"},{"ngoai","baocac"},{"kiem","nguyethoa"},{"noi","dotpha"},{"noi","thu"},{"noi","tldien"},{"noi","nghi",500,1},
+	{"nghi","chinh",500,501},{"chinh","lang"},{"chinh","thantu"},{"chinh","thanh"}}) do
+	safe("cầu thang "..l[1].."-"..l[2], function() stair(l[1], l[2], l[3], l[4]) end)
+end
+spots.trac, spots.son, spots.tap = at("trac",0,6,-10), at("son",0,6,40), at("tap",0,6,20)
+spots.tuyen, spots.ngoai, spots.noi = at("tuyen",45,6,-40), at("ngoai",0,6,10), at("noi",0,6,0)
+spots.dotpha, spots.dau, spots.lang = at("dotpha",70,6,0), at("dau",-60,6,-55), at("lang",0,6,60)
+spots.thu, spots.kiem, spots.chinh = at("thu",0,6,75), at("kiem",0,6,75), at("chinh",0,6,130)
+spots.yphuc, spots.baocac = at("yphuc",0,6,40), at("baocac",0,6,45)
+spots.tldien, spots.nguyethoa = at("tldien",0,6,45), at("nguyethoa",0,6,45)
+spots.thanh, spots.thantu = at("thanh",0,6,55), at("thantu",0,6,65)
+TIEN, SHIP, JAIL = O*CF(0,1400,-900), O*CF(2300,380,-700), O*CF(2900,100,0)
+spots.tien, spots.thuyen, spots.jail = (TIEN*CF(0,6,75)).Position, (SHIP*CF(-50,5,20)).Position, (JAIL*CF(0,4,24)).Position
+
+end
+local function area(name, key, fn) -- mỗi khu bọc riêng, lỗi không lan sang khu khác
+	topText.Text = "Đang dựng "..name.."..."
+	safe(name, function()
+		local g = AREA[key].g
+		cur = g.core
+		BUILD_PATH = MA_KEYS[key] and "ma" or "dao"
+		fn(g, AREA[key].cf)
+		BUILD_PATH = nil
+	end)
+	pause()
+end
+
+function W.promote()
+	my.rank, S.zone = 4, false
+	W.openRanks()
+	refresh()
+	announce("TẤN PHONG TRƯỞNG LÃO!")
+end
+
+---------------- KHU ĐẠO TÔNG ----------------
+---------------- TRẮC LINH ĐÀI & SƠN MÔN ----------------
+area("Trắc Linh Đài", "trac", function(g, c)
+	P(c*CF(0,2,40), V(34,4,14), C.stone, M.Marble, true)
+	P(c*CF(0,24,40), V(24,40,4), rgb(48,58,62), M.Slate, true)
+	W.tablet = board(c*CF(0,26,37.6), 20, 16, "TRẮC LINH THẠCH")
+	light(Ball(c*CF(0,47,40), V(8,8,8), C.jade, M.Neon), C.jade, 40)
+	B.ring(g, c*CF(0,6,28), 14, C.jade, 0.8)
+	zone((c*CF(0,5,28)).Position, 12, "Trắc Linh Thạch", function()
+		return {{"Đặt tay đo tư chất", function() act("rollApt") end}}
+	end)
+	cur = g.core
+	W.elder = N.npc(facing(at("trac",22,0,20), at("trac",0,0,0)), "lao", "Trưởng Lão Chấp Sự")
+	weldTo(W.elder.root, CF(0,-3.2*W.elder.s,0), V(1.8,0.35,11), C.cyan, M.Neon)
+	W.elder.model.Parent = world
+	local guide = N.npc(facing(at("trac",-20,0,10), at("trac",0,0,0)), "tien", "Tiên Tử Linh Nhi\nDẫn đường")
+	guide.mode = "float"
+	zone(guide.root.Position, 10, "Linh Nhi: Đạo hữu cần gì?", function()
+		return {{"Xem bản đồ", function() act("map") end}}
+	end)
+end)
+area("Sơn Môn", "son", function(g, c)
+	B.paifang(c*CF(0,0,110), "THIÊN ẢNH TÔNG", 3)
+	for _, x in ipairs({-48,48}) do B.lion(c*CF(x,0,128)) B.burner(c*CF(x,0,70)) end
+	local rb = board(c*CF(100,17,35)*rot(0,-70,0), 36, 28, "")
+	for _, sg in ipairs(rb:GetChildren()) do
+		if sg:IsA("SurfaceGui") then S.rankLabel = sg:FindFirstChildOfClass("TextLabel") end
+	end
+	for _, x in ipairs({-95,-55,55,95}) do B.peach(c*CF(x,0,-70)) B.peach(c*CF(x,0,100)) end
+	B.gate(toward("son",-120,30), "BẾN PHI THUYỀN", spots.thuyen)
+	cur = g.detail
+	for i = 1, 5 do N.walker(at("son",-75+i*25,0,-60), at("son",-75+i*25,0,60), i%2 == 0 and "ngoai" or "noi") end
+end)
+
+---------------- TẠP DỊCH & ĐỊA LAO ----------------
+area("Khu Tạp Dịch", "tap", function(g, c)
+	local house = toward("tap",0,-150)
+	B.hall(g, house, {w=84,d=60,h=26,tiers=2,name="NÔ DỊCH CÁC",furn="none"})
+	B.hall(g, toward("tap",-150,-40), {w=70,d=50,name="TẠP DỊCH PHÒNG",furn="giuong",roof=rgb(102,70,45)})
+	B.hall(g, toward("tap",150,-40), {w=64,d=46,name="PHƯỜNG THỊ",furn="quan",roof=rgb(102,70,45)})
+	W.cottage(g, toward("tap",115,110), 500, 1)
+	W.cottage(g, toward("tap",-140,90), 500, 1)
+	W.cottage(g, toward("tap",0,165), 500, 1)
+	B.cauldron(c*CF(65,0,-45))
+	seat(at("tap",-20,0,95), at("tap",0,0,0))
+	seat(at("tap",25,0,105), at("tap",0,0,0))
+	boss(g, "tap", -60, -50, "Mã Sơn", 2, 1)
+	cur = g.detail
+	local function stall(x, z, color)
+		local s = c*CF(x,0,z)
+		P(s*CF(0,3,0), V(14,1,5), C.wood, M.Wood, true)
+		for _, k in ipairs({-7,7}) do P(s*CF(k,5.5,0), V(0.6,11,0.6), C.dark, M.Wood) end
+		P(s*CF(0,11,0)*rot(10,0,0), V(17,0.6,11), color, M.Fabric)
+		for j = -2, 2 do Ball(s*CF(j*2.5,4.5,0), V(1.6,2,1.6), Color3.fromHSV((j+3)/6,0.6,0.95)) end
+		return s
+	end
+	for i, x in ipairs({-65,-35}) do
+		local s = stall(x, 45, i == 1 and C.red or rgb(60,110,130))
+		N.npc(s*CF(0,0,-4)*rot(0,180,0), "tapdich", "Sạp Tiên Đan")
+		zone((s*CF(0,4,6)).Position, 8, "Đan mua sẵn: tu vi càng cao tác dụng càng giảm", function()
+			local k = 0.65 ^ math.max(0, my.realm-1)
+			local a, b = math.max(1, floor(30*k)), math.max(3, floor(100*k))
+			local function buy(cost, x2) if pay(cost) then S.zone = false act("gain", x2) toast("Phục đan, tu vi +"..x2.."%") end end
+			return {{"Tụ Khí Đan - 100 KN (+"..a.."%)", function() buy(100,a) end},
+				{"Đại Hoàn Đan - 300 KN (+"..b.."%)", function() buy(300,b) end}}
+		end)
+	end
+	local mine = stall(50, 45, C.gold)
+	board(mine*CF(0,14,0), 14, 3, "SẠP CỦA BẠN")
+	zone((mine*CF(0,4,6)).Position, 9, "Sạp của bạn: bày bán đan tự luyện", function()
+		local o = {}
+		if not my.stall then
+			return {{"Thuê gian hàng (300 KN)", function() if pay(300) then my.stall = true toast("Đã thuê gian hàng, có thể bày bán") end end}}
+		end
+		for _, q in ipairs({{"ngu","Ngũ Đan",150},{"luc","Lục Đan",200},{"kim","Kim Đan",350},{"huyen","Huyền Đan",2000}}) do
+			o[#o+1] = {"Bán "..q[2].." x"..my.pills[q[1]].." (+"..q[3].." KN)", function()
+				if my.pills[q[1]] < 1 then toast("Không có loại này") return end
+				my.pills[q[1]] = my.pills[q[1]]-1
+				my.money, S.zone = my.money+q[3], false
+				refresh()
+				toast("Có khách mua "..q[2])
+			end}
+		end
+		return o
+	end)
+	for i = 1, 8 do N.walker(at("tap",-72+i*16,0,70), at("tap",-60+i*14,0,-80), "tapdich") end
+
+	local inside = (house*CF(8,8,-2)).Position
+	P(house*CF(-24,4.5,2), V(16,3,5), C.dark, M.Wood, true)
+	for _, x in ipairs({-32,32}) do B.lamp(house*CF(x,3,-20), true) end
+	N.npc(house*CF(-24,3,-4)*rot(0,180,0), "tapdich", "Anh Tam\nQuản Nô Dịch Các")
+	zone((house*CF(-22,6,8)).Position, 11, "Anh Tam: Bước qua Cổng Thông Đạo là xuống Địa Lao.", function()
+		return {{"Vào Địa Lao", function() act("teleport", spots.jail) end}}
+	end)
+	B.gate(house*CF(8,3,-22), "CỔNG THÔNG ĐẠO", spots.jail, true)
+
+	cur = g.core -- Địa Lao
+	local J = JAIL
+	local function stone(x,y,z,sx,sy,sz) P(J*CF(x,y,z), V(sx,sy,sz), rgb(58,52,56), M.Cobblestone, true) end
+	stone(0,-1,0, 150,2,110)
+	stone(0,20,-56, 150,42,2)
+	stone(0,20,56, 150,42,2)
+	stone(-76,20,0, 2,42,114)
+	stone(76,20,0, 2,42,114)
+	stone(0,42,0, 154,2,114)
+	board(J*CF(0,30,-54.5), 44, 8, "ĐỊA LAO")
+	for _, x in ipairs({-24,24}) do for _, z in ipairs({-38,0,38}) do B.lamp(J*CF(x,0,z), z == 0) end end
+	B.gate(J*CF(0,0,46), "RA NGOÀI", inside, true)
+	W.prisoners = {}
+	local names = {"Thiết Ngưu","Thanh Nương","Lão Lục"}
+	for i = 1, 6 do
+		local side = i <= 3 and -1 or 1
+		local cc = J*CF(side*56,0,-32+((i-1)%3)*32)
+		local iron, door = rgb(48,46,52), {}
+		P(cc*CF(0,0.3,0), V(19,0.6,19), iron, M.DiamondPlate, true)
+		P(cc*CF(0,15,0), V(19,1,19), iron, M.DiamondPlate, true)
+		for t = -9, 9, 3 do
+			door[#door+1] = P(cc*CF(-side*9,7.5,t), V(0.7,14,0.7), iron, M.Metal, true)
+			P(cc*CF(side*9,7.5,t), V(0.7,14,0.7), iron, M.Metal, true)
+			P(cc*CF(t,7.5,-9), V(0.7,14,0.7), iron, M.Metal, true)
+			P(cc*CF(t,7.5,9), V(0.7,14,0.7), iron, M.Metal, true)
+		end
+		if i <= 3 then
+			local n = N.npc(cc*CF(0,0.6,0)*rot(0,side*90,0), "tapdich", names[i].."\n(bị oan)")
+			zone((cc*CF(-side*16,4,0)).Position, 10, names[i]..": Ta bị oan, xin cứu, ta nguyện theo hầu.", function()
+				return {{"Chọn người này - chuộc 100 KN", function()
+					if n.mode == "follow" then toast("Đã theo ngươi rồi") return end
+					if not pay(100) then return end
+					my.ghosts = my.ghosts+1
+					n.mode, n.slot = "follow", my.ghosts
+					n.model.Parent = world
+					for _, p in ipairs(door) do p.CanCollide, p.Transparency = false, 1 end
+					toast(names[i].." được tự do và đi theo ngươi")
+				end}}
+			end)
+		else
+			local n = N.npc(cc*CF(0,0.6,0)*rot(0,side*90,0), "phan", "Phản đồ")
+			n.model.Parent = nil
+			W.prisoners[#W.prisoners+1] = {npc=n, home=g.detail}
+		end
+	end
+end)
+
+---------------- LINH TUYỀN & BỒ ĐỀ ----------------
+area("Linh Tuyền", "tuyen", function(g, c)
+	local bk = c*CF(-85,0,100)
+	B.spire((bk*CF(0,-20,10)).Position, 70, 70)
+	local vase = bk*CF(12,105,-8)*CFrame.Angles(0,rad(40),0)*rot(-58,0,0)
+	local jade, jade2 = rgb(105,168,138), rgb(70,128,104)
+	Ball(vase*CF(0,-8,0), V(52,56,52), jade, M.Marble)
+	Cyl(vase*CF(0,24,0), 18, 18, jade2, M.Marble)
+	Cyl(vase*CF(0,34,0), 4, 28, jade, M.Marble)
+	Cyl(vase*CF(0,-35,0), 6, 30, jade2, M.Marble)
+	for _, y in ipairs({-18,0}) do Cyl(vase*CF(0,y,0), 2, 53, C.gold, M.Metal) end
+	local mouth = (vase*CF(0,37,0)).Position
+	local pool = at("tuyen",-22,1,28)
+	for i = 0, 1 do
+		local a = mouth + V(i*4-2,0,0)
+		local b = V(pool.X+i*6, pool.Y, pool.Z+18)
+		local w = P(CFrame.lookAt((a+b)/2, b), V(10-i*5,3,(b-a).Magnitude), rgb(190,240,235), M.Neon)
+		w.Transparency = 0.4+i*0.2
+		emitter(w, rgb(220,255,250), 40, 3, 2, 6, true)
+	end
+	Cyl(CF(pool), 1.4, 112, rgb(80,190,170), M.Glass).Transparency = 0.35
+	for i = 1, 22 do
+		local q = i/22*6.283
+		B.rock(CF(pool+V(cos(q)*58,1,sin(q)*58)), rnd(9,14), rnd(4,8), rnd(9,14))
+	end
+	Ball(CF(pool+V(12,2,-14))*rot(0,30,0), V(34,5,13), jade, M.Marble)
+	Ball(CF(pool+V(25,5,-21))*rot(0,30,35), V(12,3,9), jade2, M.Marble)
+	local last = at("tuyen",-100,0,-30)
+	for i = 1, 14 do
+		local q = i*0.55
+		local p = last + V(cos(q)*5, 6, sin(q)*5)
+		for k = -1, 1, 2 do
+			local off = V(cos(q*2)*k*2.4, 0, sin(q*2)*k*2.4)
+			P(CFrame.lookAt((last+p)/2+off, p+off), V(5.5-i*0.28,5.5-i*0.28,(p-last).Magnitude+2), rgb(108,80,52), M.Wood)
+		end
+		if i%3 == 0 then Ball(CF(p+V(rnd(-10,10),3,rnd(-10,10))), V(20,7,20), Color3.fromHSV(0.2+rnd()*0.22,0.55,0.4+rnd()*0.25), M.Grass) end
+		last = p
+	end
+	for _, p in ipairs({V(-190,-60,70),V(40,-90,210),V(-100,-70,-170)}) do
+		local t = c*CF(p)
+		B.spire((t*CF(0,-90,0)).Position, 90, 46)
+		for i = 0, 3 do
+			P(t*CF(0,6+i*11,0), V(16-i*3,8,16-i*3), jade2, M.Slate)
+			B.eaves(t*CF(0,10+i*11,0), 16-i*3, 16-i*3, 3, 5, 5, DAO.jroof)
+		end
+	end
+	-- cây Bồ Đề
+	local bd, wood = c*CF(-135,0,165), rgb(105,78,50)
+	Cyl(bd*CF(0,14,0), 28, 9, wood, M.Wood, true)
+	for i = 1, 7 do
+		local q = i*0.9
+		P(bd*CF(cos(q)*8,28,sin(q)*8)*rot(sin(q)*35,0,-cos(q)*35), V(3,20,3), wood, M.Wood)
+	end
+	for i = 1, 14 do Ball(bd*CF(rnd(-22,22),rnd(34,50),rnd(-22,22)), V(rnd(18,28),rnd(10,15),rnd(18,28)), rgb(70,rnd(140,175),80), M.Grass) end
+	light(Ball(bd*CF(9,8,0), V(2.6,2.6,2.6), C.gold, M.Neon), C.gold, 24)
+	for i = 1, 14 do
+		local f = Ball(bd*CF(rnd(-18,18),rnd(26,36),rnd(-18,18)), V(1.8,2.2,1.8), rgb(255,225,100), M.Neon)
+		if i%3 == 0 then emitter(f, rgb(255,230,130), 6, 0.8, 2, 2) end
+	end
+	B.ring(g, bd*CF(0,2,0), 20, C.gold, 0.6)
+	B.ring(g, bd*CF(0,58,0), 26, rgb(255,240,180), -0.3)
+	local halo = P(bd*CF(0,30,0), V(40,20,40), C.gold)
+	halo.Transparency = 1
+	emitter(halo, rgb(255,230,140), 30, 1.2, 4, 3)
+	board(bd*CF(14,3,0)*rot(0,90,0), 10, 3, "CÂY BỒ ĐỀ")
+	zone((bd*CF(16,4,0)).Position, 11, "Cây Bồ Đề ngàn năm", function()
+		return {{"Hái quả Bồ Đề", function()
+			my.bodhi, S.zone = true, false
+			W.openRanks(true)
+			toast("Mang quả lên Chính Điện dâng Tông Chủ")
+		end}}
+	end, function() return not my.bodhi end)
+	-- linh điền: ruộng bậc, mương dẫn nước từ linh tuyền, mỗi ngày một loại linh thảo
+	local KINDS = {{"Tử Linh Chi",rgb(190,120,255),8},{"Huyết Sâm",rgb(255,70,80),10},{"Băng Liên",rgb(150,220,255),9},
+		{"Kim Tuyến Thảo",rgb(255,215,70),11},{"Thanh Mộc Đằng",rgb(100,240,140),8},{"Hỏa Tinh Quả",rgb(255,130,40),12}}
+	local day = floor(os.time()/86400)
+	local n_ = 0
+	local function channel(a, b)
+		if (b-a).Magnitude < 1 then return end
+		local w = P(CFrame.lookAt((a+b)/2, b), V(3,0.4,(b-a).Magnitude), rgb(80,190,230), M.Glass)
+		w.Transparency = 0.25
+		emitter(w, rgb(210,250,255), 6, 0.5, 1, 2)
+	end
+	for row = 0, 1 do
+		channel(at("tuyen",-22,1.3,28), at("tuyen",18,1.3,-48+row*58))
+		channel(at("tuyen",18,1.3,-48+row*58), at("tuyen",108,1.3,-48+row*58))
+	end
+	for row = 0, 2 do
+		for col_ = 0, 2 do
+			local plot = c*CF(36+col_*28, 0, -72+row*40)
+			cur = g.core
+			P(plot*CF(0,0.6,0), V(22,1,28), rgb(92,66,44), M.Ground, true)
+			for _, x in ipairs({-11.5,11.5}) do P(plot*CF(x,1,0), V(1.2,1.8,29), C.stone, M.Cobblestone, true) end
+			channel((plot*CF(0,1.3,-14)).Position, (plot*CF(0,1.3,14)).Position)
+			cur = g.detail
+			local kind = KINDS[(day+row*3+col_)%#KINDS+1]
+			for _, q in ipairs({{-6,-8},{6,-8},{-6,8},{6,8}}) do
+				n_ = n_+1
+				local base = plot*CF(q[1],1,q[2])
+				local parts = {Cyl(base*CF(0,1.6,0), 3.2, 0.4, rgb(70,120,60))}
+				for j = 1, 5 do parts[#parts+1] = Ball(base*rot(0,j*72,0)*CF(1.2,1+j*0.35,0)*rot(0,0,25), V(2.4,0.35,1), rgb(75,165,85), M.Grass) end
+				parts[#parts+1] = Ball(base*CF(0,3.8,0), V(1.4,1.6,1.4), kind[2], M.Neon)
+				if n_%3 == 0 then emitter(parts[#parts], kind[2], 4, 0.6, 2, 2) end
+				local ready = true
+				local function take(eat)
+					if not ready then return end
+					ready, S.zone = false, false
+					for _, p in ipairs(parts) do p.Transparency = 1 end
+					if eat then act("gain", kind[3]) toast("Ăn "..kind[1]..", tu vi +"..kind[3].."%") else my.herbs = my.herbs+1 toast("Hái "..kind[1].." (túi: "..my.herbs..")") end
+					task.delay(45, function() if S.alive then ready = true for _, p in ipairs(parts) do p.Transparency = 0 end end end)
+				end
+				zone((base*CF(0,3,0)).Position, 6, kind[1], function()
+					return {{"Hái (bỏ túi)", function() take(false) end}, {"Ăn ngay (+"..kind[3].."% tu vi)", function() take(true) end}}
+				end, function() return ready end)
+			end
+		end
+	end
+	W.cottage(g, toward("tuyen",-150,30), 800, 1)
+	W.cottage(g, toward("tuyen",-165,-95), 800, 1)
+	W.cottage(g, toward("tuyen",25,140), 800, 1)
+	for i = 1, 6 do
+		local n = N.npc(c*CF(128,0,-60+i*20)*rot(0,90,0), "tapdich", i == 1 and "Đệ tử trồng linh cây" or nil)
+		n.mode = "plant"
+			end
+end)
+
+---------------- Y PHỤC, NGOẠI MÔN, BẢO CÁC ----------------
+area("Y Phục Các", "yphuc", function(g, c)
+	local hb = toward("yphuc",0,-30)
+	B.hall(g, hb, {w=56,d=44,name="Y PHỤC CÁC",furn="none",roof=rgb(120,50,70)})
+	local list = {{"Bạch Vân Bào",300,rgb(235,238,245),rgb(60,150,200)},{"Thanh Trúc Bào",500,rgb(70,140,100),rgb(220,240,200)},
+		{"Huyết Sát Bào",800,rgb(120,20,30),rgb(20,10,12)},{"Tử Kim Bào",1500,rgb(95,40,125),rgb(235,190,70)},{"Long Bào",5000,rgb(225,175,40),rgb(160,30,30)}}
+	cur = g.detail
+	for i, q in ipairs(list) do
+		local s = hb*CF(-22+(i-1)*11,3,-16)
+		Cyl(s*CF(0,2,0), 4, 0.5, C.dark, M.Wood)
+		P(s*CF(0,5,0), V(2.4,3.4,1.2), q[3], M.Fabric)
+		P(s*CF(0,4,-0.65), V(2.6,0.4,0.2), q[4])
+		Ball(s*CF(0,7.6,0), V(1.2,1.3,1.2), C.paper)
+	end
+	W.seller(g, hb*CF(0,0,4), "noi", "Chủ Y Phục Các", "Y phục thượng hạng", function()
+		local o = {}
+		for _, q in ipairs(list) do
+			o[#o+1] = {q[1].." - "..q[2].." KN", function() if pay(q[2]) then my.robe = {q[3],q[4]} act("apply") end end}
+		end
+		o[#o+1] = {"Cởi áo bào", function() my.robe = nil act("apply") end}
+		return o
+	end)
+end)
+area("Ngoại Môn", "ngoai", function(g, c)
+	B.paifang(toward("ngoai",-100,125), "NGOẠI MÔN", 1.3)
+	B.hall(g, toward("ngoai",0,-150), {w=96,d=58,name="NGOẠI MÔN ĐƯỜNG"})
+	B.hall(g, toward("ngoai",160,0), {w=64,d=46,name="ĐỆ TỬ XÁ",furn="giuong"})
+	W.cottage(g, toward("ngoai",5,165), 1200, 2)
+	W.cottage(g, toward("ngoai",-170,15), 1200, 2)
+	W.cottage(g, toward("ngoai",-110,-110), 1200, 2)
+	B.cauldron(c*CF(-65,0,60))
+	seat(at("ngoai",-75,0,-20), at("ngoai",0,0,0))
+	seat(at("ngoai",-75,0,15), at("ngoai",0,0,0))
+	boss(g, "ngoai", 0, -70, "Thanh Vân", 3, 2)
+	cur = g.detail
+	for i = 0, 11 do
+		local n = N.npc(c*CF(40+(i%4)*14,0,45+floor(i/4)*16), "ngoai")
+		n.mode, n.ph = "sword", 0
+		weldTo(n.hand, CF(0,-0.8,-1.7), V(0.2,0.2,3.6), rgb(190,240,255), M.Neon)
+	end
+	for i = 1, 6 do N.walker(at("ngoai",-60+i*18,0,-60), at("ngoai",-60+i*18,0,35), "ngoai") end
+end)
+area("Tàng Bảo Các", "baocac", function(g, c)
+	local hb = toward("baocac",0,-35)
+	B.hall(g, hb, {w=64,d=46,h=26,tiers=2,name="TÀNG BẢO CÁC",furn="none",roof=DAO.gold})
+	B.pagoda(toward("baocac",75,0), 7)
+	W.seller(g, hb*CF(0,0,4), "noi", "Chủ Tàng Bảo Các", "Bảo giáp tăng tỉ lệ đột phá", W.armorOpts)
+end)
+
+---------------- NỘI MÔN, TRƯỞNG LÃO ĐIỆN ----------------
+function W.spy(n) -- gián điệp: đủ 20, không hồi sinh
+	zone(n.root.Position, 10, "Kẻ áo đen khả nghi", function()
+		return {{"Tấn công", function()
+			act("attack", n, function()
+				n.dead = true
+				n.model.Parent = nil
+				if my.quest then my.spies = my.spies+1 toast("Gián điệp đã diệt: "..my.spies.."/20") end
+				my.money = my.money+50
+				act("fortune", 6)
+			end)
+		end}}
+	end, function() return not n.dead end, n)
+end
+function W.promote()
+	my.rank, S.zone = 4, false
+	W.openRanks()
+	refresh()
+	announce("TẤN PHONG TRƯỞNG LÃO!")
+end
+area("Nội Môn", "noi", function(g, c)
+	B.hall(g, toward("noi",0,-190), {w=100,d=64,h=28,tiers=2,name="NỘI MÔN ĐIỆN",roof=DAO.jroof})
+	local alch = toward("noi",-110,-185)
+	B.hall(g, alch, {w=56,d=42,name="ĐAN PHÒNG",furn="none",roof=DAO.jroof})
+	B.cauldron(alch*CF(0,3,-4))
+	local inn = toward("noi",135,180)
+	B.hall(g, inn, {w=80,d=56,tiers=2,name="TỬU QUÁN",furn="quan",roof=rgb(120,50,40)})
+	W.cottage(g, toward("noi",-70,205), 2500, 3)
+	W.cottage(g, toward("noi",5,215), 2500, 3)
+	W.cottage(g, toward("noi",-145,160), 2500, 3)
+	for i = 0, 9 do B.peach(c*CF(cos(i*0.628)*150,0,sin(i*0.628)*150)) end
+	B.tower(g, toward("noi",-150,-40), {w=56,d=44,floors=3,name="TỬ QUÁN",pal=DAO})
+	B.tower(g, toward("noi",150,-40), {w=56,d=44,floors=3,name="ĐỆ TỬ LÂU",pal=DAO})
+	B.tower(g, toward("noi",-150,120), {w=50,d=40,floors=2,name="TÀNG KINH",pal=DAO})
+	B.tower(g, toward("noi",150,120), {w=50,d=40,floors=2,name="LUYỆN KIẾM ĐƯỜNG",pal=DAO})
+	seat(at("noi",-75,0,45), at("noi",0,0,0))
+	seat(at("noi",-95,0,75), at("noi",0,0,0))
+	boss(g, "noi", 0, -100, "Tử Nguyệt")
+	local mb = c*CF(70,0,-70)
+	for _, x in ipairs({-9,9}) do Cyl(mb*CF(x,7,0), 14, 1.6, C.dark, M.Wood, true) end
+	board(mb*CF(0,11,0), 18, 9, "BẢNG NHIỆM VỤ\nDiệt 20 gián điệp\nThưởng: chức Trưởng Lão")
+	zone((mb*CF(0,4,7)).Position, 11, "Bảng nhiệm vụ Nội Môn", function()
+		if not my.quest then
+			return {{"Nhận nhiệm vụ diệt 20 gián điệp", function()
+				if my.rank < 3 then toast("Phải là đệ tử Nội Môn") return end
+				my.quest, S.zone = true, false
+				toast("Tìm những kẻ mặc đồ đen quanh Nội Môn")
+			end}}
+		end
+		return {{"Nhận chức Trưởng Lão ("..my.spies.."/20)", function()
+			if my.rank >= 4 then toast("Đã là Trưởng Lão") return end
+			if my.spies < 20 or my.realm < 3 then toast("Cần đủ 20 gián điệp và tu vi Kim Đan") return end
+			my.money = my.money+3000
+			W.promote()
+		end}}
+	end)
+	cur = g.detail
+	local bard = N.npc(inn*CF(0,3,8)*rot(0,180,0), "cam", "Cầm sư")
+	bard.mode = "play"
+	P(inn*CF(0,5.6,10.2), V(5.5,0.5,1.4), C.dark, M.Wood)
+	zone((inn*CF(0,6,18)).Position, 13, "Tửu quán: đàn hay, rượu ấm, phòng sạch", function()
+		return {{"Nghe đàn (tu nhanh 90 giây)", function() my.buff = os.clock()+90 toast("Tâm tĩnh như nước") end},
+			{"Thuê phòng qua đêm (50 KN)", function()
+				if not pay(50) then return end
+				announce("Một đêm ngon giấc...", C.paper)
+				my.buff = os.clock()+180
+			end}}
+	end)
+	for i = 1, 5 do N.walker(at("noi",-60+i*20,0,115), at("noi",-60+i*20,0,-55), "noi") end
+	N.walker(at("noi",-115,0,-10), at("noi",-35,0,115), "lao", "Trưởng Lão Bạch Mi")
+	for i = 1, 20 do
+		local a, rr = i*0.314, 95+(i%3)*50
+		local p1 = at("noi",cos(a)*rr,0,sin(a)*rr)
+		W.spy(N.walker(p1, at("noi",cos(a+0.4)*rr,0,sin(a+0.4)*rr), "gian", "Gián Điệp"))
+	end
+end)
+area("Trưởng Lão Điện", "tldien", function(g, c)
+	B.hall(g, toward("tldien",0,-30), {w=64,d=46,h=28,tiers=3,name="TRƯỞNG LÃO ĐIỆN",roof=DAO.jroof})
+	B.pagoda(toward("tldien",80,0), 9)
+	B.pagoda(toward("tldien",-80,0), 7)
+	cur = g.detail
+	for i = 1, 3 do N.walker(at("tldien",-40+i*20,0,25), at("tldien",-40+i*20,0,85), "lao") end
+end)
+
+---------------- ĐỘT PHÁ, ĐẤU TRƯỜNG ----------------
+area("Đài Đột Phá", "dotpha", function(g, c)
+	local dp = c*CF(-10,0,0)
+	Cyl(dp*CF(0,1,0), 2, 130, C.stone, M.Marble, true)
+	Cyl(dp*CF(0,2.5,0), 1, 114, rgb(70,62,100), M.Slate, true)
+	B.ring(g, dp*CF(0,3.4,0), 56, C.cyan, 0.3)
+	B.ring(g, dp*CF(0,55,0), 36, C.gold, 0.6)
+	for i = 1, 7 do
+		local p = P(dp*CF(rnd(-8,8),12,rnd(-8,8))*rot(rnd(-28,28),rnd(0,90),rnd(-28,28)), V(6,rnd(16,32),6), rgb(185,150,255):Lerp(C.cyan,rnd()), M.Glass)
+		p.Transparency = 0.2
+	end
+	light(Ball(dp*CF(0,30,0), V(6,8,6), rgb(200,170,255), M.Neon), rgb(190,160,255), 60)
+	B.paifang(facing(at("dotpha",82,0,-20), at("dotpha",0,0,0)), "ĐÀI ĐỘT PHÁ", 1)
+	for i = 0, 7 do seat((dp*CF(cos(i*0.785)*42,3,sin(i*0.785)*42)).Position, dp.Position) end
+end)
+area("Đấu Trường", "dau", function(g, c)
+	W.arena = c*CF(0,4,0)
+	local sand, stone, dark = rgb(215,190,140), rgb(196,184,160), rgb(150,138,118)
+	Cyl(c*CF(0,1,0), 2, 250, stone, M.Marble, true)
+	Cyl(c*CF(0,2.2,0), 0.6, 190, sand, M.Ground, true)
+	B.ring(g, c*CF(0,3,0), 60, rgb(255,110,80), 0.4)
+	local function open(a) -- chừa 2 cổng vào
+		local d1, d2 = math.abs((a+2.356+3.1416)%6.2832-3.1416), math.abs((a-0.785+3.1416)%6.2832-3.1416)
+		return d1 < 0.22 or d2 < 0.22
+	end
+	for i = 0, 39 do
+		local a = i/40*6.2832
+		if not open(a) then
+			local f = c*CFrame.Angles(0,-a,0)
+			for t = 1, 3 do -- khán đài bậc thang
+				local rr = 92+t*9
+				P(f*CF(rr,2+t*4,0), V(9,t*8,rr*0.165), t%2 == 0 and dark or stone, M.Cobblestone, true)
+			end
+			P(f*CF(128,22,0), V(5,40,5), stone, M.Marble, true)
+			P(f*CF(128,30,10), V(3,3,17), dark, M.Slate)
+			P(f*CF(128,45,10), V(6,6,21), stone, M.Marble)
+			if i%5 == 0 then
+				P(f*CF(125,36,0), V(0.4,14,7), C.red, M.Fabric)
+				B.lamp(f*CF(119,26,0), i%10 == 0)
+			end
+		end
+	end
+	for _, a in ipairs({-2.356, 0.785}) do
+		local f = c*CFrame.Angles(0,-a,0)*CF(112,0,0)*rot(0,-90,0)
+		B.paifang(f, "ĐẤU TRƯỜNG", 1.5)
+	end
+	zone((c*CF(0,6,0)).Position, 16, "Sân đấu tự do: dùng nút Đánh và tuyệt chiêu", function()
+		return {{"Bắt đầu / Dừng đấu", function() act("fightStart") end}}
+	end)
+	cur = g.detail
+	for i, q in ipairs({{"tapdich","Trương Hổ",1},{"ngoai","Lâm Phong",2},{"ngoai","Tô Kiếm",3},{"noi","Hàn Sương",4},{"chu","Lục Trầm",6},{"lao","Cổ Trưởng Lão",8}}) do
+		local a = 1.9+(i-1)*0.45
+		local pos = (c*CF(cos(a)*82,2.5,sin(a)*82)).Position
+		local n = N.npc(facing(pos, c.Position), q[1], q[2].."\n"..REALMS[q[3]])
+		zone(n.root.Position, 10, q[2].." - "..REALMS[q[3]], function()
+			return {{"Thách đấu", function() act("duel", n, q[3]) end}}
+		end)
+	end
+	for i = 1, 10 do
+		local a = i*0.62
+		if not open(a) then N.npc(facing((c*CF(cos(a)*110,18,sin(a)*110)).Position, (c*CF(0,18,0)).Position), i%2 == 0 and "ngoai" or "noi") end
+	end
+end)
+
+---------------- TÀNG THƯ CÁC, KIẾM LINH, NGUYỆT HOA ----------------
+area("Tàng Thư Các", "thu", function(g, c)
+	local t = c*CF(0,0,-15)
+	W.tower(t, "TÀNG THƯ CÁC", rgb(34,56,104), "thu", 4)
+	local books = {
+		{{"dankhi","Dẫn Khí Quyết",200,"tu x1.5"},{"nhay","Liên Hoàn Khinh Công",600,"nhảy liên tục"},{"tho","Độn Thổ Thuật",900},{"di","Thuấn Di",1200}},
+		{{"phong","Ngự Phong Bộ",500,"chạy nhanh"},{"loi","Thiên Lôi Quyết",800,"gọi sét"}},
+		{{"kiem","Vạn Kiếm Quyết",1500,"mưa kiếm"}},
+		{{"huyen","Cửu Chuyển Huyền Công",2500,"tu x3"}},
+	}
+	for f, list in ipairs(books) do
+		local y = 2+(f-1)*24
+		cur = g.detail
+		for x = -16, 16, 8 do
+			P(t*CF(x,y+8,-33), V(7,16,3), C.dark, M.Wood)
+			for k = 3, 13, 4 do P(t*CF(x,y+k,-31.3), V(6,3,0.4), Color3.fromHSV(rnd(),0.55,0.65)) end
+		end
+		zone((t*CF(0,y+3,-22)).Position, 12, "Công pháp tầng "..f, function() return W.shop(list, "tech", "Lĩnh ngộ") end)
+	end
+	cur = g.detail
+	local vt = N.npc(t*CF(12,2,4)*rot(0,180,0), "votran", "Bạch Vô Trần\nLô Đế")
+	vt.mode = "cast"
+	local orbPos = (vt.root.CFrame*CF(1.4,0.5,-3.4)).Position
+	local orb = Ball(CF(orbPos), V(1.8,1.8,1.8), rgb(150,220,255), M.Neon)
+	light(orb, C.cyan, 22)
+	emitter(orb, rgb(90,180,255), 30, 1.1, 0.8, 6).SpreadAngle = Vector2.new(180,180)
+	local taught = false
+	zone(vt.root.Position, 9, "Bạch Vô Trần: Đạo ở trong tâm, không ở trong sách.", function()
+		return {{"Xin chỉ điểm (1 lần)", function()
+			if taught then toast("Cơ duyên chỉ có một lần") return end
+			taught = true
+			act("gain", 50)
+		end}}
+	end)
+end)
+area("Kiếm Linh Các", "kiem", function(g, c)
+	local t = c*CF(0,0,-15)
+	W.tower(t, "KIẾM LINH CÁC - 5 TẦNG", rgb(46,42,54), "kiem", 5)
+	local list = {
+		{{"Thiết Kiếm",100,rgb(150,150,160),rgb(90,90,100),1},{"Thanh Trúc Kiếm",200,rgb(110,170,100),rgb(200,240,160),1},{"Ngân Xà Kiếm",300,rgb(210,215,225),rgb(170,200,255),2}},
+		{{"Xích Luyện Kiếm",500,rgb(180,50,40),rgb(255,150,90),2},{"Thanh Phong Kiếm",600,rgb(140,220,200),rgb(120,255,190),1},{"Hàn Nha Kiếm",700,rgb(110,140,180),rgb(180,220,255),3}},
+		{{"Tử Điện Kiếm",900,rgb(130,80,190),rgb(210,140,255),4},{"Huyền Băng Kiếm",1100,rgb(120,200,240),rgb(220,250,255),3},{"Bích Lạc Kiếm",1300,rgb(30,110,160),rgb(80,240,255),5}},
+		{{"Long Văn Kiếm",1600,rgb(90,70,50),C.gold,3},{"Huyết Ẩm Kiếm",1900,rgb(120,20,30),rgb(255,60,70),4},{"Lôi Minh Kiếm",2200,rgb(40,70,160),rgb(120,190,255),4}},
+		{{"Hiên Viên Kiếm",2600,rgb(230,190,90),rgb(255,230,120),5},{"Tru Tiên Kiếm",3200,rgb(40,30,40),rgb(255,50,50),4},{"Thiên Ảnh Thần Kiếm",4000,rgb(225,240,255),rgb(120,230,255),5}},
+	}
+	local owned = {}
+	for f, swords in ipairs(list) do
+		local y = 2+(f-1)*24
+		cur = g.detail
+		for i, sp in ipairs(swords) do
+			local x = (i-2)*18
+			P(t*CF(x,y+11,-34.5), V(13,20,0.6), rgb(225,205,165), M.Fabric)
+			B.sword(t*CF(x,y+14,-33), sp, 1.15)
+		end
+		zone((t*CF(0,y+3,-22)).Position, 14, "Kiếm tầng "..f, function()
+			local o = {}
+			for _, sp in ipairs(swords) do
+				o[#o+1] = {sp[1].." - "..sp[2].." KN", function()
+					if not owned[sp[1]] then
+						if not pay(sp[2]) then return end
+						owned[sp[1]] = true
+					end
+					act("equip", sp)
+					toast("Đã đeo "..sp[1])
+				end}
+			end
+			return o
+		end)
+	end
+end)
+area("Nguyệt Hoa Các", "nguyethoa", function(g, c)
+	local hb = c*CF(0,0,-25)
+	P(hb*CF(0,0.8,0), V(40,1.6,34), C.stone, M.Marble, true)
+	for _, x in ipairs({-17,17}) do for _, z in ipairs({-14,14}) do Cyl(hb*CF(x,11,z), 19, 2, rgb(170,80,120), nil, true) end end
+	B.roof(hb*CF(0,20,0), 38, 32, 9, rgb(100,60,130), 8)
+	board(hb*CF(0,18,16), 20, 4, "NGUYỆT HOA CÁC")
+	for _, x in ipairs({-40,40}) do for _, z in ipairs({-10,25}) do B.peach(hb*CF(x,0,z)) end end
+	cur = g.detail
+	local nl = N.npc(hb*CF(0,1.6,0)*rot(0,180,0), "nguyet", "Lão Tổ Nguyệt Hoa\nKiếm Linh")
+	W.nguyet = nl
+	local married, talked = false, -100
+	local function like(x)
+		my.love, S.zone = math.min(100, my.love+x), false
+		sound("electronicpingshort.wav", 1.5, 1.5)
+		toast("Thiện cảm: "..my.love.."%")
+	end
+	zone(nl.root.Position, 12, "Nguyệt Hoa: Kiếm chọn người có tâm.", function()
+		local o = {
+			{"Trò chuyện (+5%) - đang "..my.love.."%", function()
+				if os.clock()-talked < 8 then toast("Đợi một lát") return end
+				talked = os.clock()
+				like(5)
+			end},
+			{"Tặng linh thảo (+10%)", function()
+				if my.herbs < 1 then toast("Chưa có linh thảo") return end
+				my.herbs = my.herbs-1
+				like(10)
+			end},
+			{"Tặng đan dược (+20%)", function()
+				for _, k in ipairs({"ngu","luc","kim"}) do
+					if my.pills[k] > 0 then my.pills[k] = my.pills[k]-1 like(20) return end
+				end
+				toast("Chưa có đan")
+			end},
+			{"Xin mở 5 tầng kiếm (cần 20%)", function()
+				if my.love < 20 then toast("Thiện cảm chưa đủ") return end
+				W.openSeals("kiem", 5)
+				toast("Đã mở cả 5 tầng kiếm")
+			end}}
+		if my.love >= 100 then
+			o[#o+1] = {"💍 Cầu hôn, đón nàng về nhà", function()
+				married, nl.mode, nl.slot = true, "follow", 2
+				nl.model.Parent = world
+				announce("Nguyệt Hoa đồng ý kết đạo lữ!", rgb(255,150,190))
+			end}
+		end
+		return o
+	end, function() return not married end)
+end)
+
+---------------- CHÍNH ĐIỆN, LĂNG LÃO TỔ, TIÊN CUNG, PHI THUYỀN ----------------
+area("Chính Điện", "chinh", function(g, c)
+	B.paifang(c*CF(0,0,190), "CHÍNH ĐIỆN", 2)
+	local pl = c*CF(0,0,-40)
+	P(pl*CF(0,2,0), V(250,4,170), C.stone, M.Marble, true)
+	P(pl*CF(0,6,0), V(214,4,144), rgb(196,190,176), M.Marble, true)
+	for i = 1, 8 do
+		local z = 72+(8-i)*3+1.5
+		P(pl*CF(0,i/2,z), V(60,i,3), C.stone, M.Marble, true)
+		P(pl*CF(0,i+0.1,z), V(12,0.3,3), C.gold, M.Metal)
+	end
+	local palace = pl*CF(0,8,0)
+	B.hall(g, palace, {w=150,d=90,h=36,tiers=3,name="CHÍNH ĐIỆN",furn="ngai",roof=DAO.gold})
+	for _, i in ipairs({-2,-1,1,2}) do B.coil(palace*CF(i*26,21,49), 34) end
+	for _, s in ipairs({-1,1}) do
+		board(palace*CF(s*39,22,49.5), 7, 22, s < 0 and "THIÊN\nĐẠO\nVÔ\nTHƯỜNG" or "ẢNH\nTÔNG\nTRƯỜNG\nTỒN")
+		B.lion(pl*CF(s*48,0,104)*rot(0,180,0))
+		B.burner(pl*CF(s*68,8,62))
+		for i = 0, 2 do B.lamp(pl*CF(s*102,8,-50+i*52), i == 1) end
+		local b = c*CF(s*185,0,-20)
+		P(b*CF(0,3,0), V(44,6,44), C.stone, M.Marble, true)
+		for _, x in ipairs({-15,15}) do for _, z in ipairs({-15,15}) do Cyl(b*CF(x,21,z), 30, 3, C.red, nil, true) end end
+		B.roof(b*CF(0,36,0), 36, 36, 10, DAO.gold, 7)
+		if s < 0 then Cyl(b*CF(0,15,0)*rot(0,0,90), 14, 16, C.red)
+		else Ball(b*CF(0,20,0), V(13,17,13), rgb(150,120,70), M.Metal) end
+		W.ship(c*CF(s*360,45,30)*rot(0,s*14,0))
+	end
+	cur = g.detail
+	N.npc(palace*CF(0,5.4,-33)*rot(0,180,0), "tong", "Tông Chủ Lăng Thiên")
+	for i = 1, 4 do
+		for _, s in ipairs({-1,1}) do N.npc(palace*CF(s*22,3,-28+i*12)*rot(0,s*90,0), "lao", i == 1 and "Trưởng Lão" or nil) end
+	end
+	local gifted = false
+	zone((palace*CF(0,6,-20)).Position, 20, "Tông Chủ: Leo được 1000 bậc, khá lắm!", function()
+		local o = {
+			{"Xin lên tầng cao Tàng Thư Các", function()
+				my.floor = math.max(my.floor, math.min(4, my.realm+1))
+				W.openSeals("thu", my.floor)
+				toast("Được lên tới tầng "..my.floor..". Đột phá thêm để lên cao hơn")
+			end},
+			{"Nhận ban thưởng leo núi (+500 KN)", function()
+				if gifted then toast("Đã nhận rồi") return end
+				gifted = true
+				my.money = my.money+500
+				refresh()
+			end}}
+		if my.bodhi then table.insert(o, 1, {"Dâng quả Bồ Đề - làm Trưởng Lão", function() my.bodhi = false W.promote() end}) end
+		return o
+	end)
+end)
+area("Lăng Lão Tổ", "lang", function(g, c)
+	local tomb = c*CF(0,0,-35)
+	Cyl(tomb*CF(0,3,0), 6, 80, C.stone, M.Slate, true)
+	Ball(tomb*CF(0,8,0), V(58,34,58), rgb(92,100,88), M.Slate)
+	board(tomb*CF(0,14,34), 16, 20, "LĂNG\nLÃO TỔ\nTHIÊN ẢNH")
+	for _, x in ipairs({-30,30}) do
+		B.lion(c*CF(x,0,20)*rot(0,180,0))
+		B.lamp(c*CF(x*0.6,0,30), true)
+	end
+	B.burner(c*CF(0,0,22))
+	Ball(c*CF(0,45,-95), V(40,60,30), C.stone, M.Slate)
+	Ball(c*CF(0,88,-95), V(24,28,24), C.stone, M.Slate)
+	B.ring(g, c*CF(0,88,-105)*rot(90,0,0), 28, C.gold, 0.2)
+	local raised = false
+	local mouth = at("lang",0,0,14)
+	zone(at("lang",0,5,40), 14, "Nơi an nghỉ của Lão Tổ khai phái", function()
+		return {{"Hồi sinh Lão Tổ (cần Đại Đế)", function()
+			if raised then toast("Lão Tổ đã sống lại") return end
+			if my.realm < 9 then toast("Phải đạt Đại Đế") return end
+			raised = true
+			announce("LÃO TỔ THỨC TỈNH!")
+			for i = 1, 5 do bolt(mouth+V(rnd(-30,30),120,rnd(-30,30)), mouth, C.gold, 2) shock(mouth, C.gold) task.wait(0.4) end
+			local n = N.npc(facing(mouth, at("lang",0,0,60)), "to", "Lão Tổ\nNguyện theo hầu")
+			n.model.Parent = world
+			n.mode, n.slot = "follow", 9
+		end}}
+	end)
+end)
+area("Thánh Điện", "thanh", function(g, c)
+	local h = c*CF(0,0,-30)
+	B.hall(g, h, {w=90,d=60,h=28,tiers=3,name="THÁNH ĐIỆN",furn="ngai",roof=rgb(232,232,240)})
+	for _, x in ipairs({-55,55}) do B.lion(c*CF(x,0,45)*rot(0,180,0)) B.burner(c*CF(x,0,15)) end
+	B.ring(g, c*CF(0,110,-30), 48, C.gold, 0.35)
+	cur = g.detail
+	W.saint = N.npc(h*CF(0,5.4,-14)*rot(0,180,0), "thanhchu", "Thánh Chủ Thiên Ảnh")
+	zone((h*CF(0,6,4)).Position, 16, "Thánh Chủ: Đại đạo vô hình, sinh dục thiên địa.", function()
+		if my.apt == "hnguyen" and not my.divine then
+			return {{"Bái kiến, xin được sắc phong", function() act("ceremony") end}}
+		end
+		return {{"Cúi chào", function() toast(my.divine and "Thánh Chủ: Thần tử cứ an tâm tu hành" or "Thánh Chủ khẽ gật đầu") end}}
+	end)
+end)
+area("Thần Tử Điện", "thantu", function(g, c)
+	local h = c*CF(0,0,-30)
+	B.hall(g, h, {w=90,d=60,h=28,tiers=3,name="THẦN TỬ ĐIỆN",furn="ngai",roof=DAO.gold})
+	B.pagoda(toward("thantu",-100,0), 6)
+	B.pagoda(toward("thantu",100,0), 6)
+	for _, x in ipairs({-40,40}) do B.peach(c*CF(x,0,45)) B.burner(c*CF(x,0,25)) end
+	B.ring(g, c*CF(0,105,-30), 44, C.cyan, -0.4)
+	cur = g.detail
+	for i = 1, 4 do
+		for _, sd in ipairs({-1,1}) do N.npc(h*CF(sd*24,3,-20+i*9)*rot(0,sd*90,0), "noi") end
+	end
+	zone((h*CF(0,6,4)).Position, 18, "Bảo khố Thần Tử - công pháp và tài nguyên", function()
+		if not my.divine then return {{"Chỉ Thần Tử mới được vào", function() toast("Cần được Thánh Chủ sắc phong") end}} end
+		return {
+			{"Lĩnh toàn bộ công pháp", function()
+				for _, k in ipairs({"dankhi","nhay","tho","di","phong","loi","kiem","huyen"}) do my.tech[k] = true end
+				toast("Đã lĩnh ngộ mọi công pháp")
+			end},
+			{"Lĩnh đan dược, linh thảo", function()
+				for k, v in pairs(my.pills) do my.pills[k] = v+5 end
+				my.herbs, my.money = my.herbs+30, my.money+9999
+				refresh()
+				toast("Đã nhận: mỗi loại đan +5, linh thảo +30")
+			end},
+			{"Lĩnh Thiên Ảnh Thần Kiếm", function() act("equip", W.divineSword) toast("Đã nhận thần kiếm, Trúc Cơ là phi được") end},
+			{"Lĩnh Long Lân Giáp", function() my.armor = 0.2 act("apply") end},
+			{"Mở mọi tầng Tàng Thư, Kiếm Linh", function() W.openSeals("thu", 4) W.openSeals("kiem", 5) W.openRanks() toast("Đã mở hết") end},
+		}
+	end)
+end)
+-- Thần điện thờ tên của chính người chơi; avatar là của chính người chơi (lấy từ Roblox)
+function W.shrine(center)
+	local name = lp.DisplayName
+	local plinth = P(center*CF(0,5,0), V(30,10,30), rgb(236,232,222), M.Marble, true)
+	local sg = Instance.new("SurfaceGui", plinth)
+	sg.Face, sg.LightInfluence = Enum.NormalId.Top, 0
+	local t = Instance.new("TextLabel", sg)
+	t.Size, t.BackgroundTransparency = UDim2.fromScale(1,1), 1
+	t.Text, t.TextScaled, t.TextColor3, t.Font = "THIÊN ẢNH THẦN ĐIỆN\nTôn thờ: "..name, true, C.gold, Enum.Font.GothamBold
+	light(Ball(center*CF(0,22,0), V(4,4,4), C.gold, M.Neon), C.gold, 60)
+	local ok, model = pcall(function() return Players:CreateHumanoidModelFromUserId(lp.UserId) end)
+	if ok and model then
+		model.Name = "Tượng "..name
+		model.Parent = world
+		model:PivotTo(center*CF(0,11,0))
+	end
+end
+safe("Tiên Cung", function()
+	local g = group(TIEN.Position, 170)
+	AREA.tien = {cf=TIEN, x=0, z=-900, r=170, name="Lăng Tiêu Tiên Cung", need=5, g=g}
+	Cyl(TIEN*CF(0,-6,0), 12, 260, rgb(215,196,135), M.Marble, true)
+	for i = 1, 4 do Cyl(TIEN*CF(0,-12-(i-0.5)*26,0), 28, 260-i*52, C.r1, M.Slate) end
+	for i = 1, 12 do
+		local q = i/12*6.283
+		B.cloud(TIEN.Position+V(cos(q)*160,rnd(-50,-10),sin(q)*160), rnd(90,140), 0.35)
+	end
+	B.hall(g, TIEN*CF(0,0,-35), {w=90,d=60,h=26,tiers=2,name="LĂNG TIÊU TIÊN CUNG",furn="ngai",roof=DAO.gold})
+	-- 5 Thần Hóa, mỗi vị ở một điện riêng, xếp thành ngũ giác quanh Tiên Cung
+	my.gods = my.gods or {}
+	local GODS = {{"Thanh Phong","Thanh Phong Kiếm Quyết"},{"Tử Điện","Tử Điện Kiếm Quyết"},{"Xích Viêm","Xích Viêm Kiếm Quyết"},
+		{"Huyền Băng","Huyền Băng Kiếm Quyết"},{"Hiên Viên","Hiên Viên Kiếm Quyết"}}
+	for i, gd in ipairs(GODS) do
+		local ang = rad(i*72-90)
+		local pos = TIEN*CF(cos(ang)*420, 0, sin(ang)*420)
+		local key = "than"..i
+		AREA[key] = {cf=pos, x=0, z=0, r=110, name="Đảo "..gd[1], need=1}
+		plateau(key)
+		stair("tien", key)
+		spots[key] = (pos*CF(0,6,0)).Position
+		area("Điện "..gd[1], key, function(g, c)
+			P(c*CF(0,1,0), V(56,2,56), rgb(236,232,222), M.Marble, true)
+			for k = 0, 5 do
+				local q = k*1.0472
+				Cyl(c*CF(cos(q)*22,8,sin(q)*22), 14, 4, rgb(248,244,236), M.Marble, true)
+			end
+			P(c*CF(0,16,0), V(40,2,40), rgb(226,220,206), M.Marble, true)
+			light(Ball(c*CF(0,20,0), V(3,3,3), C.cyan, M.Neon), C.cyan, 40)
+			cur = g.detail
+			N.npc(facing((c*CF(0,4,-10)).Position, TIEN.Position), "to", "Thần "..gd[1].."\nTruyền "..gd[2])
+			cur = g.core
+			zone((c*CF(0,6,14)).Position, 12, "Thần "..gd[1].." - "..gd[2], function()
+				return {{"Lĩnh ngộ "..gd[2], function()
+					if my.gods[i] then toast("Đã lĩnh ngộ rồi") return end
+					if my.realm < 5 then toast("Phải đạt Hóa Thần mới được thần truyền dạy") return end
+					my.gods[i] = true
+					local c2 = 0
+					for _ in pairs(my.gods) do c2 = c2+1 end
+					toast("Lĩnh ngộ "..gd[2].." ("..c2.."/5)")
+					if c2 >= 5 then
+						REALMS[17] = "Thần Hóa"
+						my.realm, my.prog = 17, 0
+						refresh()
+						G.apply()
+						announce("THẦN HÓA THỨ SÁU!", C.gold)
+					end
+				end}}
+			end)
+		end)
+	end
+	W.shrine(TIEN*CF(0,0,-60))
+	cur = g.core
+	B.gate(TIEN*CF(0,0,105), "VỀ CHÍNH ĐIỆN", spots.chinh)
+end)
+safe("Phi Thuyền", function()
+	topText.Text = "Đang đóng phi thuyền..."
+	local g = group(SHIP.Position, 230)
+	local c, HULL = SHIP, rgb(95,60,40)
+	local function X(x,y,z,sx,sy,sz,color,mat,solid) return P(c*CF(x,y,z), V(sx,sy,sz), color or HULL, mat or M.WoodPlanks, solid ~= false) end
+	X(0,-19,0, 290,2,80, C.wood)
+	X(0,-24,0, 265,8,62)
+	X(0,-31,0, 225,6,36, C.dark)
+	for _, z in ipairs({-41,41}) do
+		X(0,-10,z, 290,20,2)
+		X(0,0.3,z, 292,0.8,3, C.gold, M.Metal)
+	end
+	for _, e in ipairs({-1,1}) do
+		X(e*145,-10,0, 2,20,82)
+		P(c*CF(e*170,-14,0)*rot(0,-e*90,0)*rot(0,0,180), V(60,28,48), HULL, M.WoodPlanks, false, "WedgePart")
+	end
+	X(-82.5,-1,0, 125,2,82)
+	X(73,-1,0, 144,2,82)
+	X(-9.5,-1,24.5, 21,2,33)
+	X(-9.5,-1,-24.5, 21,2,33)
+	for i = 1, 17 do X(1-(i-0.5)*1.5, -18+(18-i)/2, 0, 1.5,18-i,14, C.wood) end
+	X(-120,2,0, 46,4,70, C.wood)
+	X(-95.5,1,0, 3,2,30, C.wood)
+	Ball(c*CF(-197,4,0), V(20,16,16), C.gold, M.Metal)
+	for _, x in ipairs({-45,25}) do
+		Cyl(c*CF(x,36,-28), 72, 3, C.dark, M.Wood, true)
+		X(x,48,-28, 2,40,26, C.paper, M.Fabric, false)
+	end
+	B.hall(g, c*CF(100,-3,0)*rot(0,-90,0), {w=56,d=44,h=20,tiers=2,name="THIÊN ẢNH HÀO"})
+	B.gate(c*CF(20,0,-24), "VỀ SƠN MÔN", spots.son)
+	cur = g.detail
+	for i = 0, 11 do for _, z in ipairs({-33,33}) do
+		local x = -128+i*22
+		X(x,-16,z, 10,1,6, rgb(80,115,160), M.Fabric)
+		X(x,-9,z, 10,1,6, rgb(155,80,80), M.Fabric)
+		X(x+5.3,-11,z, 0.6,14,6, C.dark)
+	end end
+	X(130,-16,0, 10,1,6, rgb(80,115,160), M.Fabric)
+	for x = 20, 108, 22 do
+		X(x,-14,0, 14,1,7, C.dark)
+		for _, z in ipairs({-6,6}) do X(x,-16,z, 14,1.6,2.5, C.wood) end
+	end
+	for x = -110, 110, 55 do light(Ball(c*CF(x,-5,0), V(3,3.5,3), rgb(255,180,90), M.Neon), rgb(255,190,120), 40) end
+	for i = 1, 5 do N.walker((c*CF(-130+i*18,0,28)).Position, (c*CF(-60+i*18,0,28)).Position, i%2 == 0 and "noi" or "ngoai") end
+	for i = 1, 3 do
+		local n = N.npc(c*CF(-135+i*22,4,-10)*rot(0,180,0), "phan", "Kẻ phản bội")
+		zone(n.root.Position, 10, "Phản đồ trốn trên thuyền", function()
+			return {{"Bắt giải về Địa Lao", function()
+				act("attack", n, function()
+					n.dead = true
+					n.model.Parent = nil
+					local cell = W.prisoners and W.prisoners[i]
+					if cell then cell.npc.model.Parent = cell.home end
+					my.money = my.money+400
+					act("fortune", 20)
+					toast("Đã bắt phản đồ, thưởng 400 KN")
+				end)
+			end}}
+		end, function() return not n.dead end)
+	end
+	cur = g.core
+	for x = -100, 100, 50 do emitter(Ball(c*CF(x,-36,0), V(12,4,12), C.cyan, M.Neon, 0.3), C.cyan, 20, 6, 2, 16).EmissionDirection = Enum.NormalId.Bottom end
+	for i = 1, 8 do B.cloud((c*CF(-200+i*48,rnd(-80,-50),rnd(-90,90))).Position, rnd(90,140), 0.4) end
+end)
+safe("biển mây", function()
+	cur = world
+	for i = 1, (MAY_YEU and 30 or 75) do
+		B.cloud((O*CF(rnd(-2100,2100), rnd(-440,-290), rnd(-3700,1100))).Position, rnd(200,340), 0.3)
+		pause()
+	end
+-- Cột Hy Lạp đứng trên biển cả thay cho các cụm núi trên biển mây
+local SEA_Y = -362
+local HAIC = O*CF(0,0,-4300)
+do
+	local sea = P(CF(O.Position.X, O.Position.Y+SEA_Y, O.Position.Z-1000), V(4200,2,4200), rgb(38,112,168), M.Glass)
+	sea.Transparency = 0.32
+	local sea2 = P(CF(O.Position.X, O.Position.Y+SEA_Y+0.4, O.Position.Z-1000), V(4200,0.6,4200), rgb(120,200,230), M.Glass)
+	sea2.Transparency = 0.6
+	ups[#ups+1] = {fn=function(t)
+		sea2.CFrame = CF(O.Position.X, O.Position.Y+SEA_Y+0.4+sin(t*0.8)*0.6, O.Position.Z-1000)
+	end}
+end
+local function colonnade(center, radius, count, height, broken)
+	local MARBLE = rgb(236,232,222)
+	P(CF(center+V(0,SEA_Y+2+3,0)), V(radius*2.6,4,radius*2.6), rgb(226,220,206), M.Marble, true)
+	P(CF(center+V(0,SEA_Y+2+1,0)), V(radius*2.8,2,radius*2.8), rgb(196,190,178), M.Marble, true)
+	local tops = {}
+	for k = 1, count do
+		local a = k/count*6.2832
+		local h = (broken and k%4 == 0) and height*0.55 or height
+		local base = center+V(cos(a)*radius, SEA_Y+4, sin(a)*radius)
+		Cyl(CF(base+V(0,h/2,0)), h, 16, MARBLE, M.Marble, true)
+		if not broken or k%4 ~= 0 then -- rồng vàng cuộn quanh thân cột
+			local segs = floor(h/5)
+			for j = 0, segs do
+				local q = j*0.9
+				P(CF(base+V(cos(q)*9.4, 2+j*(h-4)/segs, sin(q)*9.4))*CFrame.Angles(0,-q,0), V(2.2,1.6,1.2), C.gold, M.Metal)
+			end
+			P(CF(base+V(cos((segs+1)*0.9)*10.2, h-1, sin((segs+1)*0.9)*10.2)), V(4,3,6), C.gold, M.Metal)
+		end
+		for _, ring_y in ipairs({h*0.2, h*0.55, h*0.9}) do -- vòng đồng vàng
+			Cyl(CF(base+V(0,ring_y,0)), 1.4, 19, C.gold, M.Metal, true)
+		end
+		if not (broken and k%4 == 0) then -- rồng vàng cuộn thân cột
+			B.coil(CF(base+V(0,h*0.5,0)), h*0.8)
+			local phoenix = Ball(CF(base+V(0,h+5,0)), V(7,9,7), C.gold, M.Metal)
+			light(Ball(CF(base+V(0,h+9,0)), V(2,2,2), rgb(255,220,120), M.Neon), rgb(255,220,120), 26)
+		end
+		for f = 1, 5 do -- rãnh cột
+			local q = f*1.256
+			P(CF(base+V(cos(q)*7.2,h/2,sin(q)*7.2)), V(1.1,h*0.95,1.1), rgb(210,204,190), M.Marble)
+		end
+		P(CF(base+V(0,-0.5,0)), V(13,2,13), rgb(218,212,198), M.Marble, true)
+		if not (broken and k%4 == 0) then
+			P(CF(base+V(0,h+1.6,0)), V(12,3,12), rgb(218,212,198), M.Marble, true)
+			local ph = base+V(0,h+4,0)
+			Ball(CF(ph), V(5,4,5), C.gold, M.Metal)
+			for _, sd in ipairs({-1,1}) do P(CF(ph+V(sd*4,2,0))*CFrame.Angles(0,0,sd*0.5), V(6,0.6,2.4), C.cyan, M.Neon) end
+			tops[#tops+1] = base+V(0,h+3.2,0)
+		end
+	end
+	for k = 1, #tops do -- dầm nối đỉnh cột
+		local a, b = tops[k], tops[k%#tops+1]
+		local dir = (b-a)
+		if dir.Magnitude > 1 then
+			P(CFrame.lookAt((a+b)/2, (a+b)/2+dir), V(4,3,dir.Magnitude), rgb(224,218,204), M.Marble, true)
+		end
+	end
+	return tops
+end
+safe("cột Hy Lạp", function()
+	cur = world
+	local centers = {}
+	for q = 1, 8 do
+		local a = q/8*6.2832+0.2
+		local c = O.Position+V(cos(a)*1450+rnd(-80,80), 0, -1100+sin(a)*1900)
+		centers[#centers+1] = c
+		colonnade(c, 70+rnd(0,40), 10+floor(rnd(0,4)), 360+rnd(0,150), q%2 == 0)
+		pause()
+	end
+	-- Hải Đài Trụ: khu mới trên đỉnh cột, cách xa cụm núi
+	local hc = HAIC.Position
+	local tops = colonnade(hc, 110, 14, 420, true)
+	AREA.hai = {cf=CF(hc.X, hc.Y+SEA_Y+2+420+3, hc.Z), x=0, z=-4300, r=140, name="Hải Đài Trụ", need=1}
+	AREA.hai.g = group(AREA.hai.cf.Position, 150)
+	spots.hai = AREA.hai.cf.Position+V(0,6,0)
+end)
+	area("Hải Đài Trụ", "hai", function(g, c)
+	cur = g.core
+	P(c*CF(0,-2,0), V(230,2,230), rgb(232,226,212), M.Marble, true)
+	for k = 1, 4 do P(c*CF(0,-2+k*0.5,0), V(230-k*12,1,230-k*12), rgb(226,220,206), M.Marble, true) end
+	for k = 0, 9 do
+		local a = k/10*6.2832
+		Ball(c*CF(cos(a)*112,1.8,sin(a)*112), V(3,3,3), C.gold, M.Metal)
+	end
+	B.ring(g, c*CF(0,1,0), 58, C.cyan, 0.25)
+	B.roof(c*CF(0,8,58), 90, 40, 12, rgb(230,214,150), 6, C.gold)
+	for _, x in ipairs({-70,70}) do
+		Cyl(c*CF(x,10,-60), 22, 6, rgb(232,226,214), M.Marble, true)
+		light(Ball(c*CF(x,24,-60), V(3,3,3), rgb(255,220,140), M.Neon), rgb(255,220,140), 30)
+	end
+	local altar = c*CF(0,0,-40)
+	P(altar*CF(0,3,0), V(26,6,26), rgb(236,232,222), M.Marble, true)
+	P(altar*CF(0,7,0), V(18,2,18), rgb(248,244,236), M.Marble, true)
+	light(Ball(altar*CF(0,10,0), V(4,4,4), C.cyan, M.Neon), C.cyan, 60)
+	local pav = c*CF(0,0,-48)
+	for _, x in ipairs({-16,16}) do for _, z in ipairs({-14,14}) do
+		Cyl(pav*CF(x,11,z), 20, 2.6, rgb(248,244,236), M.Marble, true)
+	end end
+	B.roof(pav*CF(0,21,0), 44, 36, 9, rgb(36,100,90), 6, C.gold)
+	for k = 0, 7 do
+		local q = k*0.785
+		light(Ball(c*CF(cos(q)*46,6,sin(q)*46), V(2.2,2.8,2.2), rgb(255,200,120), M.Neon), rgb(255,200,120), 26)
+	end
+	cur = g.detail
+	N.npc(facing((c*CF(0,4,-18)).Position, c.Position), "lao", "Hải Đài Trưởng Lão\nHải Thần Tiên Sư")
+	zone((c*CF(0,5,20)).Position, 14, "Hải Đài Trụ: Gió biển và sóng vỗ, thanh tâm ngồi thiền.", function()
+		return {{"Ngồi thiền trên cột (+5%)", function() act("gain", 5) end},
+			{"Ngắm biển (tu vi nhẹ)", function() toast("Sóng dưới chân cột vỗ đều nhịp") end}}
+	end)
+end)
+for i, name in ipairs({"Huyền Cơ","Thanh Hư","Vân Du","Xích Tiêu"}) do
+		local n = N.npc(O, "lao", "Trưởng Lão "..name)
+		local center = AREA[({"son","ngoai","noi","chinh"})[i]].cf.Position
+		n.mode, n.always = "ride", true
+		n.path = function(t)
+			local q = t*0.12+i*1.7
+			return center+V(cos(q)*310, 100+sin(t+i)*5, sin(q)*200), V(-sin(q)*310,0,cos(q)*200).Unit
+		end
+		emitter(weldTo(n.root, CF(0,-3.2*n.s,0), V(1.8,0.35,11), C.cyan, M.Neon), C.cyan, 20, 1.6, 1.4, 2)
+	end
+end)
+
+---------------- ĐẠO VỊ: BÁT QUÁI, TIÊN HẠC ----------------
+function W.bagua(cf, r)
+	local d = P(cf*CF(0,0.9,0), V(r*1.1,0.2,r*1.1), rgb(240,240,232), M.Marble)
+	d.Transparency = 1
+	local sg = Instance.new("SurfaceGui", d)
+	sg.Face, sg.LightInfluence = Enum.NormalId.Top, 0.3
+	local t = Instance.new("TextLabel", sg)
+	t.Size, t.BackgroundTransparency = UDim2.fromScale(1,1), 1
+	t.Text, t.TextScaled, t.TextColor3, t.Font = "☯", true, rgb(30,36,40), Enum.Font.GothamBold
+	for i = 0, 7 do
+		local c = cf*rot(0,i*45,0)*CF(0,0.9,-r*0.78)
+		for j = 0, 2 do
+			if (i+j)%2 == 0 then P(c*CF(0,0,j*3), V(r*0.34,0.3,1.6), C.gold, M.Metal)
+			else
+				for _, s in ipairs({-1,1}) do P(c*CF(s*r*0.095,0,j*3), V(r*0.15,0.3,1.6), C.gold, M.Metal) end
+			end
+		end
+	end
+end
+function W.cranes(center, radius, count, g)
+	for i = 1, count do
+		local old = cur
+		local m = Instance.new("Model", g.core)
+		cur = m
+		local at0 = CF(center)
+		P(at0, V(1.6,1.4,4), rgb(248,248,245))
+		P(at0*CF(0,0.6,-3), V(0.5,0.5,2.6), rgb(248,248,245))
+		P(at0*CF(0,0.9,-4.6), V(0.7,0.7,0.9), rgb(200,40,40))
+		P(at0*CF(0,0.8,-5.6), V(0.25,0.25,1.4), C.gold)
+		P(at0*CF(0,-0.3,3), V(0.3,0.3,3), rgb(40,40,45))
+		local wings = {}
+		for _, s in ipairs({-1,1}) do wings[s] = P(at0*CF(s*4,0,0), V(7,0.25,2.4), rgb(248,248,245)) end
+		cur = old
+		m.WorldPivot = at0
+		ups[#ups+1] = {area=g, fn=function(t)
+			local q = t*0.25 + i*6.283/count
+			local p = center + V(cos(q)*radius, sin(t+i)*6, sin(q)*radius)
+			local base = CFrame.lookAt(p, p+V(-sin(q),0,cos(q)))
+			m:PivotTo(base)
+			local flap = sin(t*4+i)*0.5
+			for s, w in pairs(wings) do w.CFrame = base*CF(s*0.6,0,0)*CFrame.Angles(0,0,s*flap)*CF(s*3.5,0,0) end
+		end}
+	end
+end
+safe("đạo vị", function()
+	cur = AREA.son.g.core
+	W.bagua(AREA.son.cf*CF(0,0,40), 34)
+	W.cranes(AREA.son.cf.Position+V(0,75,0), 150, 4, AREA.son.g)
+	cur = AREA.chinh.g.core
+	W.cranes(AREA.chinh.cf.Position+V(0,130,-40), 200, 5, AREA.chinh.g)
+	cur = AREA.dotpha.g.core
+	W.bagua(AREA.dotpha.cf*CF(-10,2.4,0), 36)
+	for _, k in ipairs({"trac","noi","nguyethoa","tuyen"}) do
+		cur = AREA[k].g.core
+		for i = 1, 3 do
+			local q = i*2.1
+			B.burner(AREA[k].cf*CF(cos(q)*AREA[k].r*0.55,0,sin(q)*AREA[k].r*0.55))
+		end
+	end
+end)
+
+---------------- VẠN MA TÔNG ----------------
+function W.monster(cf, radius, s, g)
+	local old = cur
+	local m = Instance.new("Model", g.detail)
+	cur = m
+	local skin = rgb(52,20,40)
+	local function X(x,y,z,sx,sy,sz,color,ball,r)
+		if ball then return Ball(cf*CF(x*s,y*s,z*s), V(sx*s,sy*s,sz*s), color) end
+		return P(cf*CF(x*s,y*s,z*s)*(r or CF()), V(sx*s,sy*s,sz*s), color)
+	end
+	local torso = X(0,6,0, 7,6,9, skin, true)
+	X(0,10,-4, 4.6,4.2,4.4, skin, true)
+	for _, x in ipairs({-1,1}) do
+		X(x*1.1,10.6,-5.9, 0.9,0.6,0.6, rgb(255,40,40), true).Material = M.Neon
+		X(x*1.8,13,-3.6, 0.7,3.4,0.7, C.paper, false, rot(20,0,-x*30))
+		X(x*7,8.5,1, 8,0.4,5, rgb(90,20,40), false, rot(0,-x*20,x*24))
+		X(x*2.6,2,-2.5, 1.8,4,1.8, skin)
+		X(x*2.6,2,2.8, 1.8,4,1.8, skin)
+	end
+	X(0,6,6, 1.4,1.4,6, skin, false, rot(25,0,0))
+	emitter(torso, rgb(150,30,200), 20, 3.5, 1.4, 5)
+	cur = old
+	m.WorldPivot = cf
+	local mon = {root=torso, model=m, cf=cf}
+	for _, side in ipairs({-1,1}) do -- cánh vỗ
+		local wing = Ball(cf*CF(side*3.2*s,9*s,0), V(0.6,7*s,9*s), rgb(40,18,48), M.Fabric)
+		wing.Parent = m
+		ups[#ups+1] = {area=g, fn=function(t)
+			if mon.dead or not wing.Parent then return end
+			local f = sin(t*3+radius+side)*0.7
+			wing.CFrame = mon.cf*CF(side*3.4*s,9*s,0)*CFrame.Angles(0,0,side*(0.5+f))
+		end}
+	end
+	if radius > 0 then
+		ups[#ups+1] = {area=g, fn=function(t)
+			if mon.dead then return end
+			local q = t*0.12+radius
+			local p = cf.Position+V(cos(q)*radius, 0, sin(q)*radius)
+			m:PivotTo(CFrame.lookAt(p, p+V(-sin(q),0,cos(q))))
+		end}
+	end
+	return mon
+end
+local function beasts(key, radius, s) -- ma thú lang thang
+	local g = AREA[key].g
+	local mon = W.monster(AREA[key].cf, radius, s, g)
+	zone(mon.root.Position, 16, "Ma Thú (cần Nguyên Anh)", function()
+		return {{"Chiến đấu", function()
+			if mon.dead then return end
+			if my.realm < 4 then
+				local hrp = me()
+				if hrp then hrp.CFrame = hrp.CFrame*CF(0,4,25) end
+				toast("Ma thú quá mạnh, cần Nguyên Anh")
+				return
+			end
+			act("attack", mon, function()
+				mon.dead = true
+				mon.model.Parent = nil
+				my.money = my.money+800
+				act("fortune", 25)
+			end)
+		end}}
+	end, function() return not mon.dead end, mon)
+end
+area("Ma Môn", "ma", function(g, c)
+	B.paifang(c*CF(0,0,125), "VẠN MA TÔNG", 2.6, MA)
+	for _, x in ipairs({-70,70}) do B.lion(c*CF(x,0,150)*rot(0,180,0)) B.burner(c*CF(x,0,100)) end
+	local st = c*CF(0,0,-50)
+	P(st*CF(0,18,0), V(20,36,4), rgb(30,22,36), M.Slate, true)
+	board(st*CF(0,20,2.4), 16, 14, "TRẮC MA THẠCH", MA)
+	light(Ball(st*CF(0,40,0), V(7,7,7), rgb(180,40,60), M.Neon), rgb(190,50,80), 40)
+	zone((st*CF(0,4,12)).Position, 13, "Trắc Ma Thạch", function() return {{"Đặt tay đo tư chất", function() act("rollApt") end}} end)
+	B.gate(c*CF(110,0,30)*rot(0,-60,0), "TRUYỀN TỐNG ĐẠO TÔNG", spots.trai, true, MA)
+	B.pagoda(c*CF(-150,0,-40), 9, MA)
+	B.pagoda(c*CF(150,0,-40), 9, MA)
+	beasts("ma", 240, 1.6)
+	cur = g.detail
+	for i = 1, 2 do N.walker(at("ma",-90+i*40,0,-20), at("ma",-90+i*40,0,110), "ma") end
+end)
+area("Ma Dịch", "madich", function(g, c)
+	B.hall(g, toward("madich",0,-100), {w=56,d=40,h=20,name="MA DỊCH XÁ",furn="giuong",pal=MA})
+	for i = 0, 3 do for j = 0, 1 do
+		P(c*CF(-60+i*40,1,40+j*32), V(28,1,18), rgb(56,30,30), M.Ground)
+		for k = -1, 1 do Ball(c*CF(-60+i*40+k*8,2.5,40+j*32), V(3,3,3), rgb(140,30,60), M.Grass) end
+	end end
+	local f, flower, ready = c*CF(0,0,-15), {}, true
+	for i = -1, 1 do
+		flower[#flower+1] = Cyl(f*CF(i*2,4,0)*rot(0,0,-i*14), 8, 0.7, rgb(60,30,50))
+		local head = Ball(f*CF(i*3.6,8.5,0), V(3.4,2.4,3.4), rgb(230,30,90), M.Neon)
+		emitter(head, rgb(180,30,255), 10, 1.2, 1.6, 3)
+		flower[#flower+1] = head
+	end
+	local function take(eat)
+		if not ready then return end
+		ready, S.zone = false, false
+		for _, p in ipairs(flower) do p.Transparency = 1 end
+		if eat then act("gain", 30) else my.flower = true toast("Đem Tam Hoa Ma dâng Ma Chủ") end
+		task.delay(180, function()
+			if not S.alive then return end
+			ready = true
+			for _, p in ipairs(flower) do p.Transparency = 0 end
+		end)
+	end
+	zone((f*CF(0,4,6)).Position, 10, "Tam Hoa Ma (3 phút nở lại)", function()
+		return {{"Ăn ngay (+30% tu vi)", function() take(true) end}, {"Hái mang đi", function() take(false) end}}
+	end, function() return ready end)
+	cur = g.detail
+	for i = 1, 6 do N.walker(at("madich",-70+i*20,0,20), at("madich",-70+i*20,0,95), "ma") end
+end)
+area("Vạn Ma Điện", "madien", function(g, c)
+	local palace = c*CF(0,0,-150)
+	B.tower(g, palace, {w=120,d=80,floors=5,name="VẠN MA ĐIỆN",pal=MA})
+	B.pagoda(c*CF(160,0,-135), 8, MA)
+	seat(at("madien",-40,0,90), at("madien",0,0,0))
+	seat(at("madien",40,0,90), at("madien",0,0,0))
+	beasts("madien", 232, 2)
+	cur = g.detail
+	N.npc(palace*CF(0,5.4,-28)*rot(0,180,0), "machu", "Ma Chủ")
+	zone((palace*CF(0,6,-14)).Position, 20, "Ma Chủ: Ở Ma Tông, kẻ mạnh là đúng.", function()
+		local o = {
+			{"Nhận lệnh: lấy 10 lệnh bài Đạo Tông", function() my.maquest = true toast("Qua Truyền Tống Trận sang Đạo Tông") end},
+			{"Xin làm Trưởng Lão ("..my.tokens.."/10)", function()
+				if my.tokens >= 10 then W.promote() else toast("Chưa đủ lệnh bài") end
+			end}}
+		if my.flower then o[3] = {"Dâng Tam Hoa Ma - làm Trưởng Lão", function() my.flower = false W.promote() end} end
+		return o
+	end)
+	for i = 1, 8 do N.walker(at("madien",-90+i*20,0,70), at("madien",-90+i*20,0,-55), "ma") end
+end)
+area("Ma Thư Các", "tuco", function(g, c)
+	local lib = toward("tuco",0,-30)
+	B.tower(g, lib, {w=60,d=46,floors=4,name="MA THƯ CÁC",pal=MA})
+	B.gate(c*CF(0,0,120), "VỀ MA MÔN", spots.ma, true, MA)
+	cur = g.detail
+	W.seller(g, lib*CF(0,0,4), "ma", "Quản Ma Thư", "Công pháp ma đạo", function()
+		return W.shop({{"hut","Hút Linh Hồn",800},{"mua","Mưa Máu Yểm Bùa",1500},{"huyet","Huyết Tế Công Pháp",100,"tu x10, hao tư chất"}}, "tech", "Lĩnh ngộ")
+	end)
+	for i = 1, 4 do N.walker(at("tuco",-60+i*30,0,60), at("tuco",-60+i*30,0,120), "ma") end
+end)
+area("Trùng Các", "trungco", function(g, c)
+	local worm = toward("trungco",0,-30)
+	B.tower(g, worm, {w=56,d=44,floors=3,name="TRÙNG CÁC",pal=MA})
+	B.gate(c*CF(0,0,110), "VỀ MA MÔN", spots.ma, true, MA)
+	cur = g.detail
+	W.seller(g, worm*CF(0,0,4), "ma", "Trùng Chủ", "Cổ trùng và độc dược", function()
+		local o = {}
+		for _, q in ipairs({{"Huyết Cổ",500,2},{"Phệ Hồn Cổ",1500,3},{"Vạn Độc Cổ Vương",4000,5}}) do
+			o[#o+1] = {q[1].." - "..q[2].." KN (mạnh +"..q[3].." cảnh)", function()
+				if pay(q[2]) then my.gu, my.gun = q[3], my.gun+1 toast("Cổ trùng trong túi: "..my.gun) end
+			end}
+		end
+		o[#o+1] = {"Độc dược - 300 KN (đánh boss)", function() if pay(300) then my.poison = my.poison+1 toast("Độc dược: "..my.poison) end end}
+		return o
+	end)
+	for i = 1, 4 do N.walker(at("trungco",-50+i*25,0,60), at("trungco",-50+i*25,0,110), "ma") end
+end)
+area("Ma Kiếm Các", "makiem", function(g, c)
+	B.tower(g, c*CF(0,0,-15), {w=60,d=46,floors=5,name="MA KIẾM CÁC",pal=MA})
+	cur = g.detail
+	local SW = {{"Huyết Ma Kiếm",400,rgb(180,30,60),rgb(255,80,90),1},{"U Minh Kiếm",800,rgb(60,30,110),rgb(160,90,255),2},
+		{"Phệ Hồn Kiếm",1500,rgb(40,40,50),rgb(200,60,255),3},{"Thiên Ma Kiếm",2500,rgb(20,10,30),rgb(255,40,120),4},{"Vạn Quỷ Đế Kiếm",4000,rgb(10,6,18),rgb(255,200,60),5}}
+	local owned = {}
+	zone((c*CF(0,4,-22)).Position, 14, "Ma Kiếm Các - chọn kiếm ma", function()
+		local o = {}
+		for _, sp in ipairs(SW) do
+			o[#o+1] = {sp[1].." - "..sp[2].." KN", function()
+				if not owned[sp[1]] then
+					if not pay(sp[2]) then return end
+					owned[sp[1]] = true
+				end
+				act("equip", sp)
+				toast("Đã đeo "..sp[1])
+			end}
+		end
+		return o
+	end)
+	for i, sp in ipairs(SW) do
+		local x = (i-3)*14
+		P(c*CF(x,3,30), V(8,1,4), rgb(60,50,70), M.Slate, true)
+		B.sword(c*CF(x,8,28), sp, 1.2)
+	end
+	for i = 1, 3 do N.walker(at("makiem",-40+i*25,0,60), at("makiem",-40+i*25,0,100), "ma") end
+end)
+area("Ma Bảo Các", "baoco", function(g, c)
+	local vault = toward("baoco",0,-30)
+	B.tower(g, vault, {w=56,d=44,floors=3,name="MA BẢO CÁC",pal=MA})
+	cur = g.detail
+	W.seller(g, vault*CF(0,0,4), "ma", "Chủ Ma Bảo Các", "Trấn các chi bảo", function()
+		local o = W.armorOpts()
+		o[#o+1] = {"Vạn Hồn Phiên - 3000 KN", function()
+			if my.phien then toast("Đã có") return end
+			if pay(3000) then my.phien = true act("apply") toast("Đánh bại kẻ địch để thu hồn") end
+		end}
+		return o
+	end)
+	for i = 1, 3 do N.walker(at("baoco",-40+i*20,0,60), at("baoco",-40+i*20,0,100), "ma") end
+end)
+area("Luyện Đan Ma", "luyan", function(g, c)
+	B.hall(g, toward("luyan",-95,-70), {w=64,d=46,name="MA ĐAN ĐƯỜNG",furn="none",pal=MA})
+	B.cauldron(c*CF(40,0,-10))
+	B.pagoda(c*CF(-110,0,-40), 5, MA)
+	cur = g.detail
+	for i = 1, 3 do N.walker(at("luyan",-60+i*30,0,70), at("luyan",-60+i*30,0,110), "ma") end
+end)
+area("Huyết Trì", "huyet", function(g, c)
+	cur = g.core
+	local pool = Cyl(c*CF(0,0.6,0), 1.6, 120, rgb(150,0,22), M.Glass, true)
+	pool.Transparency = 0.2
+	emitter(pool, rgb(220,30,40), 20, 3, 3, 3, true)
+	for i = 0, 7 do
+		local a = i*0.785
+		Ball(c*CF(cos(a)*64,4,sin(a)*64), V(5,8,5), rgb(232,222,200), M.Marble)
+		Ball(c*CF(cos(a)*64,9.5,sin(a)*64), V(3.8,3.8,3.8), rgb(232,222,200), M.Marble)
+		light(Ball(c*CF(cos(a)*64,8,sin(a)*64), V(1.2,1.2,1.2), rgb(255,60,40), M.Neon), rgb(255,60,40), 16)
+	end
+	B.ring(g, c*CF(0,1,0), 56, rgb(255,60,60), 0.35)
+	zone((c*CF(0,4,-70)).Position, 14, "Huyết Trì: ngâm huyết khí", function()
+		return {{"Ngâm mình (+20% tu vi)", function()
+			if S.busy then return end
+			act("gain", 20)
+			local hrp = me()
+			if hrp then shock(hrp.Position-V(0,2,0), rgb(255,40,60)) end
+			toast("Huyết khí nhập thể")
+		end}}
+	end)
+	cur = g.detail
+	for i = 1, 3 do N.walker(at("huyet",-50+i*25,0,-20), at("huyet",-50+i*25,0,40), "ma") end
+end)
+area("Ma Lao", "malao", function(g, c)
+	cur = g.core
+	local names = {{"Tù nhân A","ngoai"},{"Tù nhân B","noi"},{"Tù nhân C","ngoai"}}
+	for i, nm in ipairs(names) do
+		local cc = c*CF(-60+(i-1)*60,0,-20)
+		local iron = rgb(48,46,52)
+		P(cc*CF(0,0.3,0), V(22,0.6,22), iron, M.DiamondPlate, true)
+		P(cc*CF(0,14,0), V(22,1,22), iron, M.DiamondPlate, true)
+		local bars = {}
+		for t = -10, 10, 4 do
+			for _, sgn in ipairs({-1,1}) do
+				bars[#bars+1] = P(cc*CF(sgn*10,7.5,t), V(0.7,13,0.7), iron, M.Metal, true)
+				bars[#bars+1] = P(cc*CF(t,7.5,sgn*10), V(0.7,13,0.7), iron, M.Metal, true)
+			end
+		end
+		cur = g.detail
+		local n = N.npc(cc*CF(0,0.6,0)*rot(0,90,0), "ma", nm[1])
+		cur = g.core
+		zone((cc*CF(0,4,-16)).Position, 10, nm[1]..": Chuộc ta ra, ta nguyện theo hầu.", function()
+			return {{"Chuộc (100 KN)", function()
+				if n.mode == "follow" then toast("Đã theo ngươi rồi") return end
+				if not pay(100) then return end
+				my.ghosts = my.ghosts+1
+				n.mode, n.slot = "follow", my.ghosts
+				n.model.Parent = world
+				for _, b in ipairs(bars) do b.CanCollide, b.Transparency = false, 1 end
+				toast(nm[1].." được tự do")
+			end}}
+		end, function() return n.mode ~= "follow" end, n)
+	end
+end)
+area("Đấu Boss", "dauma", function(g, c)
+	Cyl(c*CF(0,1,0), 1, 180, rgb(52,24,34), M.Basalt, true)
+	B.ring(g, c*CF(0,2.5,0), 86, rgb(255,50,60), 0.4)
+	W.beast = W.monster(c*CF(0,1,-45), 0, 2.6, g)
+	zone((c*CF(0,4,45)).Position, 14, "Ma Thú Vương - né vòng đỏ, tung chiêu khi rảnh", function()
+		return {{"Khiêu chiến", function() act("bossFight") end}}
+	end)
+end)
+area("Ma Tổ Địa", "mato", function(g, c)
+	local river = P(c*CF(0,1,-100), V(220,1,32), rgb(160,0,20), M.Glass)
+	river.Transparency = 0.25
+	emitter(river, rgb(255,30,30), 30, 1.5, 2, 3)
+	for _, x in ipairs({-45,45}) do
+		Cyl(c*CF(x,3,-30), 6, 40, rgb(30,22,36), M.Basalt, true)
+		P(c*CF(x,16,-30), V(18,22,4), rgb(30,22,36), M.Slate, true)
+		board(c*CF(x,17,-27.4), 14, 16, x < 0 and "HUYẾT MA\nLÃO TỔ" or "U MINH\nLÃO TỔ", MA)
+	end
+	zone((c*CF(0,4,20)).Position, 16, "Tổ địa Ma Tông", function()
+		return {{"Hồi sinh hai Ma Tổ (cần Đại Đế)", function()
+			if my.realm < 9 then toast("Phải đạt Đại Đế") return end
+			act("war")
+		end}}
+	end)
+end)
+area("Thiên Uyển Tông", "uyen", function(g, c)
+	B.paifang(c*CF(0,0,160), "THIÊN UYỂN TÔNG", 2, rgb(0,0,0) and MA or MA)
+	B.hall(g, toward("uyen",0,-40), {w=110,d=70,h=28,tiers=3,name="UYỂN ĐIỆN",pal=MA})
+	B.tower(g, toward("uyen",-150,20), {w=60,d=46,floors=4,name="UYỂN THƯ LÂU",pal=MA})
+	B.tower(g, toward("uyen",150,20), {w=60,d=46,floors=4,name="UYỂN BẢO LÂU",pal=MA})
+	for i = 1, 16 do local q = i*0.3927 B.peach(c*CF(cos(q)*190,0,sin(q)*190)) end
+	B.gate(toward("uyen",0,95), "VỀ MA MÔN", spots.ma, true, MA)
+	cur = g.detail
+	for i = 1, 6 do N.walker(at("uyen",-80+i*26,0,60), at("uyen",-80+i*26,0,150), i%2 == 0 and "noi" or "ngoai") end
+end)
+area("Trại Đạo Tông", "trai", function(g, c)
+	B.paifang(c*CF(0,0,130), "THIÊN ẢNH TIỀN TRẠI", 1.4)
+	B.hall(g, toward("trai",0,-90), {w=56,d=40,h=20,name="ĐẠO QUÁN"})
+	for _, x in ipairs({-110,110}) do B.pine(c*CF(x,0,0)) B.pine(c*CF(x*0.6,0,-90)) end
+	B.gate(c*CF(-90,0,60)*rot(0,60,0), "VỀ MA TÔNG", spots.ma, true, MA)
+	B.gate(c*CF(90,0,60)*rot(0,-60,0), "THIÊN UYỂN", spots.uyen, true, MA)
+	cur = g.detail
+	for i = 1, 10 do
+		local a = i*0.628
+		N.walker(at("trai",cos(a)*120,0,sin(a)*120), at("trai",cos(a+0.25)*130,0,sin(a+0.25)*130), i%2 == 0 and "noi" or "ngoai")
+	end
+end)
+area("Đấu Trường Ma", "dauma", function(g, c)
+	zone((c*CF(0,4,100)).Position, 14, "Sân đấu tự do: dùng nút Đánh và tuyệt chiêu", function()
+		return {{"Bắt đầu / Dừng đấu", function() act("fightStart") end}}
+	end)
+end)
+safe("biển mây", function()
+	cur = world
+	for i = 1, (MAY_YEU and 20 or 50) do
+		B.cloud((O*CF(rnd(-1200,1200), rnd(-420,-280), rnd(-1700,500))).Position, rnd(200,320), 0.3)
+		pause()
+	end
+end)
+
+---------------- TRANG PHỤC, HÀO QUANG ----------------
+do
+local fit, haloW = {}, {}
+local function wear(k, base, c0, size, color, mat, ball)
+	local old = cur
+	cur = world
+	local p, w = weldTo(base, c0, size, color, mat, ball)
+	cur = old
+	fit[#fit+1] = p
+	return p, w
+end
+function G.undress()
+	for _, p in ipairs(fit) do p:Destroy() end
+	fit = {}
+	for i = #haloW, 1, -1 do haloW[i] = nil end
+end
+function G.apply()
+	G.undress()
+	local hrp, _, ch = me()
+	if not hrp then return end
+	local t = ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso")
+	local h = ch:FindFirstChild("Head")
+	if not (t and h) then return end
+	local s = t.Size
+	for _, o in ipairs(ch:GetChildren()) do
+		if o:IsA("Shirt") or o:IsA("Pants") then
+			W.tints = W.tints or {}
+			if not W.tints[o] then W.tints[o] = o.Color3 or rgb(255,255,255) end
+			o.Color3 = my.robe and (o:IsA("Shirt") and my.robe[1] or my.robe[2]) or W.tints[o]
+		end
+	end
+	if my.robe and not ch:FindFirstChildOfClass("Shirt") then -- chưa mặc áo thì tô màu thân
+		local c1, c2 = my.robe[1], my.robe[2]
+		wear("robe", t, CF(), s+V(0.15,0.1,0.15), c1, M.Fabric)
+		wear("robe", t, CF(0,-s.Y/2,0), V(s.X+0.3,0.3,s.Z+0.3), c2)
+		wear("robe", t, CF(0,-s.Y/2-1,0), V(s.X+0.2,1.7,s.Z+0.2), c1, M.Fabric)
+		wear("robe", t, CF(0,-0.9,s.Z/2+0.2)*rot(-6,0,0), V(s.X+0.6,s.Y+2,0.12), c2, M.Fabric)
+	end
+	if my.path == "ma" then
+	wear("mask", h, CF(0,-0.05,-0.5), V(1.15,1.3,0.45), rgb(245,242,235), nil, true)
+	for _, x in ipairs({-0.24,0.24}) do wear("mask", h, CF(x,0.08,-0.73)*rot(0,0,x*60), V(0.32,0.09,0.06), rgb(20,10,15)) end
+	wear("mask", h, CF(0,0.35,-0.72), V(0.1,0.3,0.06), rgb(160,20,40))
+	end
+	if my.phien then
+		wear("phien", t, CF(0.8,1.6,s.Z/2+0.5), V(0.2,6,0.2), C.dark, M.Wood)
+		emitter(wear("phien", t, CF(1.8,3.2,s.Z/2+0.5), V(1.9,2.6,0.1), rgb(45,10,60), M.Fabric), rgb(170,80,255), 8, 0.8, 1.2, 2)
+	end
+	if my.female then
+		local hc = rgb(30,22,30)
+		wear("female", h, CF(0,0.35,0.1), V(1.4,1,1.35), hc, nil, true)
+		wear("female", h, CF(0,-0.9,0.62), V(1.25,2.6,0.25), hc)
+		for _, x in ipairs({-0.66,0.66}) do wear("female", h, CF(x,-0.5,-0.1), V(0.16,1.7,0.2), hc) end
+		wear("female", h, CF(0.4,0.95,0), V(0.35,0.35,0.35), rgb(255,120,160), M.Neon, true)
+	end
+	if my.armor > 0 then
+		local ac = my.armor > 0.15 and rgb(190,150,60) or (my.armor > 0.08 and rgb(60,65,80) or rgb(130,135,145))
+		wear("armor", t, CF(0,0.1,0), s+V(0.35,-0.3,0.35), ac, M.Metal)
+		for _, x in ipairs({-1,1}) do wear("armor", t, CF(x*(s.X/2+0.55),s.Y/2,0), V(1.3,0.8,1.5), ac, M.Metal, true) end
+	end
+	if my.sword then
+		local cf = hrp.CFrame*CF(0,1.3,0.85)*rot(0,0,38)
+		local old = cur
+		cur = world
+		local parts = B.sword(cf, my.sword, 0.55)
+		cur = old
+		for _, p in ipairs(parts) do
+			local w = Instance.new("Weld")
+			w.Part0, w.Part1, w.C0 = hrp, p, hrp.CFrame:ToObjectSpace(p.CFrame)
+			w.Parent = p
+			p.Massless, p.Anchored = true, false
+			fit[#fit+1] = p
+		end
+	end
+	if my.realm >= 9 then
+		local p = wear("title", h, CF(0,0.5,0), V(0.2,0.2,0.2), C.gold)
+		p.Transparency = 1
+		nameTag(p, "Lão Tổ Ma Đạo", rgb(230,90,255))
+	end
+	if my.realm >= 11 then -- hào quang từ Thiên Đế
+		local dark = my.path == "ma"
+		local c1 = dark and rgb(150,30,210) or rgb(255,190,30)
+		local c2 = dark and rgb(130,0,35) or rgb(255,245,175)
+		local where = CF(0,11,1.5)
+		local orb = wear("halo", hrp, where, V(7,7,7), c1, M.Neon, true)
+		orb.Transparency = 0.3
+		wear("halo", hrp, where, V(10,10,10), c2, M.Neon, true).Transparency = 0.82
+		wear("halo", hrp, where, V(4,4,4), c2, M.Neon, true)
+		emitter(orb, c1, 70, 3.5, 1.1, 10).SpreadAngle = Vector2.new(180,180)
+		light(orb, c1, 40)
+		local ground = wear("halo", hrp, CF(0,-2.7,0), V(9,0.2,9), c1, M.Neon)
+		ground.Transparency = 0.7
+		emitter(ground, c2, 45, 2.6, 0.9, 7)
+		if dark then emitter(ground, rgb(30,0,40), 12, 5, 1.6, 4, true) end
+		for i = 1, 10 do
+			local _, w = wear("halo", hrp, where, V(0.35,0.35,3), i%2 == 0 and c1 or c2, M.Neon)
+			haloW[i] = w
+		end
+	end
+end
+ups[#ups+1] = {fn=function(t)
+	for i, w in ipairs(haloW) do
+		if w.Parent then w.C0 = CF(0,11,1.5)*CFrame.Angles(t*1.4+i*0.63, t*2+i*1.3, 0)*CF(0,0,-5.2) end
+	end
+end}
+end
+
+---------------- TU VI ----------------
+function G.advance(n)
+	if my.realm + n >= 5 and my.realm < 5 then
+		task.delay(1.5, function() announce("CẢNH GIỚI: HÓA THẦN - ĐỦ ĐIỀU KIỆN LÊN LĂNG TIÊU TIÊN CUNG", C.gold) end)
+	end
+	local before = my.realm
+	my.realm = math.min(15, my.realm+n)
+	my.prog = 0
+	announce("ĐỘT PHÁ: "..REALMS[my.realm])
+	local hrp = me()
+	if hrp then shock(hrp.Position-V(0,2,0), C.gold) end
+	refresh()
+	G.apply()
+	if before < 5 and my.realm >= 5 then
+		task.delay(4, function() if S.alive then G.stand() G.ascend(spots.tien) end end)
+	end
+end
+function G.gain(x)
+	my.prog = math.min(100, my.prog+x)
+	if (my.apt == "hon" or my.apt == "hnguyen") and my.prog >= 100 and my.realm < 15 then G.advance(1) else refresh() end
+end
+function G.fortune(x)
+	G.gain(x)
+	if rnd() < 0.25 then
+		local k = rnd(1,3)
+		if k == 1 then G.gain(40) toast("CƠ DUYÊN! Ngộ đạo, tu vi +40%")
+		elseif k == 2 then my.herbs = my.herbs+3 toast("CƠ DUYÊN! Nhặt được 3 linh thảo")
+		else my.money = my.money+500 refresh() toast("CƠ DUYÊN! Được 500 KN") end
+	end
+end
+function G.stand()
+	if not S.sitting then return end
+	S.sitting = false
+	local hrp = me()
+	if hrp then hrp.Anchored = false end
+	S.busy, S.pose, S.zone = false, nil, false
+	hidePanel()
+end
+function G.tribulation()
+	local hrp = me()
+	if not hrp then return end
+	if my.apt == "hnguyen" or my.apt == "hon" then G.advance(1) return end
+	hidePanel()
+	local c = hrp.Position
+	announce("⚡ THIÊN KIẾP GIÁNG LÂM ⚡", rgb(195,170,255))
+	local dark = {}
+	for i = 1, 20 do
+		local q, r = rnd()*6.283, rnd(0,70)
+		dark[i] = fx(CF(c+V(cos(q)*r,rnd(55,75),sin(q)*r)), V(rnd(35,55),rnd(12,20),rnd(35,55)), rgb(36,32,48), 16)
+		dark[i].Material, dark[i].Transparency = M.SmoothPlastic, 1
+		tween(dark[i], 2, {Transparency=0.12})
+	end
+	task.wait(2.5)
+	for i = 1, 9 do
+		if not S.alive or not S.sitting then break end
+		bolt(c+V(rnd(-25,25),65,rnd(-25,25)), c, rgb(195,180,255), 0.8+i*0.15)
+		shock(c-V(0,2,0), rgb(170,140,255))
+		task.wait(0.55)
+	end
+	for _, d in ipairs(dark) do tween(d, 1, {Transparency=1}) Debris:AddItem(d, 1.1) end
+	if not S.alive or not S.sitting then return end
+	local chance = math.min(0.95, (my.apt == "thanh" and 0.75 or 0.5) + my.armor)
+	if rnd() < chance then
+		G.advance(1)
+	else
+		my.prog = 50
+		refresh()
+		announce("ĐỘT PHÁ THẤT BẠI - TÂM MA PHẢN PHỆ", rgb(255,90,80))
+	end
+	G.stand()
+end
+function G.sit(pos, center)
+	G.stopFly()
+	local hrp = me()
+	if S.busy or not hrp then return end
+	S.busy, S.pose, S.sitting, S.zone = true, "sit", true, false
+	hrp.Anchored = true
+	hrp.CFrame = facing(pos, center)
+	showPanel("Đang vận công... đầy thanh sẽ đột phá", {{"Đứng dậy", function() G.stand() end}})
+	S.session = (S.session or 0) + 1
+	local id = S.session
+	task.spawn(function()
+		while S.alive and S.sitting and id == S.session do
+			local dt = task.wait(0.1)
+			if not S.sitting or id ~= S.session then break end
+			if my.realm >= 15 then toast("Đã đạt Đạo Đế") break end
+			local k = my.tech.huyen and 3 or (my.tech.dankhi and 1.5 or 1)
+			if my.apt == "hon" or my.apt == "hnguyen" then k = k*8 end
+			if my.apt == "hddao" then k = k*7 end
+			if os.clock() < my.buff then k = k*1.5 end
+			if my.apt == "hdma" then k = k*7 end
+			if my.blood then
+				k = k*10
+				my.essence = my.essence-dt*1.5
+				toast("Huyết Tế: tư chất còn "..floor(math.max(0,my.essence)).."%, tắt ở nút Công pháp")
+				if my.essence <= 0 then G.gameOver("Tư chất cạn sạch, ngươi bị công pháp hút khô.") break end
+			end
+			G.gain(dt*8*k/(1+my.realm*0.7))
+			if my.prog >= 100 and my.apt ~= "hon" and my.apt ~= "hnguyen" then G.tribulation() break end
+		end
+	end)
+end
+function G.refine(pos)
+	if S.busy then return end
+	if my.herbs < 3 then toast("Cần 3 linh thảo, hái ở Linh Tuyền") return end
+	my.herbs, S.busy = my.herbs-3, true
+	showPanel("Đang luyện đan...", {})
+	for i = 1, 5 do
+		local q = fx(CF(pos+V(0,8,0)), V(4,4,4), rgb(255,140+i*20,60), 0.6)
+		tween(q.Mesh, 0.5, {Scale=V(14,14,14)})
+		tween(q, 0.5, {Transparency=1})
+		task.wait(0.45)
+	end
+	local kind, name, col
+	if rnd() < math.min(1, (my.apt == "duong" and 0.5 or 0.1) + my.luck) then
+		kind, name, col = "huyen", "HUYỀN ĐAN", rgb(255,215,60)
+	else
+		local r = rnd(1,12)
+		if r <= 5 then kind, name, col = "ngu", "Ngũ Đan", rgb(120,170,255)
+		elseif r <= 9 then kind, name, col = "luc", "Lục Đan", rgb(80,255,140)
+		else kind, name, col = "kim", "Kim Đan", rgb(255,120,50) end
+	end
+	my.pills[kind] = my.pills[kind]+1
+	local top_ = pos+V(0,13,0)
+	local cam = workspace.CurrentCamera
+	cam.CameraType = Enum.CameraType.Scriptable
+	local pill = fx(CF(pos+V(0,7,0)), V(2.4,2.4,2.4), col, 6)
+	pill.Transparency, pill.Material = 0, M.Glass
+	local core = fx(CF(pos+V(0,7,0)), V(1.5,1.5,1.5), rgb(255,255,255), 6)
+	local shell = fx(CF(pos+V(0,7,0)), V(4.2,4.2,4.2), col, 6)
+	shell.Transparency = 0.78
+	emitter(pill, col, 60, 0.9, 1, 4).SpreadAngle = Vector2.new(180,180)
+	light(pill, col, 30)
+	local runes = {}
+	for i = 1, 18 do runes[i] = fx(CF(pos+V(0,7,0)), V(0.18,0.18,0.9), i%2 == 0 and col or C.gold, 6) end
+	local t0 = os.clock()
+	while S.alive and os.clock()-t0 < 4 do
+		local t = (os.clock()-t0)/4
+		local at_ = pos+V(0,7+6*math.min(1,t*1.6),0)
+		pill.CFrame, core.CFrame, shell.CFrame = CF(at_), CF(at_), CF(at_)
+		for i, q in ipairs(runes) do
+			local tiltA = (i%3)*1.05
+			local a = i/18*6.283*3 + t*12
+			q.CFrame = CF(at_)*CFrame.Angles(tiltA,0,tiltA*0.5)*CF(cos(a)*2.7,0,sin(a)*2.7)*CFrame.Angles(0,-a,0)
+		end
+		local ang, dist = 0.5+t*3.6, 22-t*13
+		cam.CFrame = CFrame.lookAt(at_+V(cos(ang)*dist, 5-t*3.5, sin(ang)*dist), at_)
+		RS.Heartbeat:Wait()
+	end
+	cam.CameraType = Enum.CameraType.Custom
+	shock(pos-V(0,3,0), col)
+	announce("Ra lò: "..name, col)
+	shock(pos-V(0,3,0), col)
+	S.busy, S.zone = false, false
+end
+
+---------------- DI CHUYỂN ----------------
+local function swordColor() return my.sword and my.sword[4] or C.cyan end
+W.divineSword = {"Thiên Ảnh Thần Kiếm",4000,rgb(225,240,255),rgb(120,230,255),5}
+function W.flySword(sp, cf) -- thanh kiếm nằm ngang, mũi hướng trước, gắn vào một lõi ẩn
+	sp = sp or {"Phi Kiếm",0,rgb(190,200,215),rgb(140,220,255),1}
+	local old = cur
+	cur = world
+	local core = P(cf, V(0.4,0.4,0.4), sp[3])
+	core.Transparency = 1
+	local parts = B.sword(cf*rot(90,0,0)*CF(0,3,0), sp, 1)
+	cur = old
+	for _, p in ipairs(parts) do
+		local w = Instance.new("Weld")
+		w.Part0, w.Part1, w.C0 = core, p, cf:ToObjectSpace(p.CFrame)
+		w.Parent = p
+		p.Massless, p.Anchored, p.Parent = true, false, core
+	end
+	emitter(core, sp[4], 30, 1.2, 0.7, 2)
+	return core
+end
+local function feet(hrp, hum) return hum.RigType == Enum.HumanoidRigType.R6 and 3 or hum.HipHeight+hrp.Size.Y/2 end
+do
+local flyer, upDown = nil, 0
+local upB = button(gui, "⬆ Lên", UDim2.new(1,-96,0.5,0), UDim2.fromOffset(88,32), function() end, rgb(30,80,90))
+local downB = button(gui, "⬇ Xuống", UDim2.new(1,-96,0.5,36), UDim2.fromOffset(88,32), function() end, rgb(30,80,90))
+upB.Visible, downB.Visible = false, false
+local function hold(b, v)
+	b.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then upDown = v end
+	end)
+	b.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then upDown = 0 end
+	end)
+end
+hold(upB, 1)
+hold(downB, -1)
+function G.stopFly()
+	if not flyer then return end
+	for _, o in ipairs(flyer.objs) do o:Destroy() end
+	flyer, upDown = nil, 0
+	if S.pose == "fly" then S.pose = nil end
+	upB.Visible, downB.Visible = false, false
+end
+function G.flyToggle()
+	if flyer then G.stopFly() return end
+	if not my.sword then toast("Phải mua kiếm ở Kiếm Linh Các trước mới ngự kiếm được") return end
+	if my.realm < 2 then toast("Từ Trúc Cơ mới ngự kiếm được (bấm Chỉnh để tăng tu vi)") return end
+	local hrp, hum = me()
+	if S.busy or not hrp then return end
+	G.stand()
+	local bv = Instance.new("BodyVelocity")
+	bv.MaxForce, bv.Velocity = V(1e6,1e6,1e6), V(0,25,0)
+	bv.Parent = hrp
+	local bg = Instance.new("BodyGyro")
+	bg.MaxTorque, bg.P, bg.CFrame = V(4e5,4e5,4e5), 3000, hrp.CFrame
+	bg.Parent = hrp
+	local off = CF(0,-feet(hrp,hum)-0.2,0)
+	local core = W.flySword(my.sword, hrp.CFrame*off)
+	local w = Instance.new("Weld")
+	w.Part0, w.Part1, w.C0 = hrp, core, off
+	w.Parent = core
+	core.Massless, core.Anchored = true, false
+	flyer = {bv=bv, bg=bg, objs={bv,bg,core}}
+	S.pose = "fly"
+	upB.Visible, downB.Visible = true, true
+end
+function G.flyStep(hrp, hum)
+	if not flyer then return false end
+	local look = workspace.CurrentCamera.CFrame.LookVector
+	local flat = look*V(1,0,1)
+	local d = hum.MoveDirection
+	local speed = 80+my.realm*8
+	local vy = upDown*speed*0.6
+	if d.Magnitude > 0.1 and flat.Magnitude > 0.05 then vy = vy+look.Y*speed*d:Dot(flat.Unit) end
+	flyer.bv.Velocity = d*speed+V(0,vy,0)
+	if flat.Magnitude > 0.05 then flyer.bg.CFrame = CFrame.lookAt(hrp.Position, hrp.Position+flat) end
+	S.safe = hrp.Position
+	return true
+end
+end
+
+local function travel(path, T, pose, each)
+	local hrp, hum = me()
+	if not hrp then return end
+	hrp.Anchored, S.pose = true, pose
+	local t0 = os.clock()
+	while S.alive and hrp.Parent and hum.Health > 0 do
+		local a = math.min((os.clock()-t0)/T, 1)
+		local k = a*a*(3-2*a)
+		local pos, nxt = path(k), path(math.min(k+0.02, 1.02))
+		local flat = V(nxt.X-pos.X, 0, nxt.Z-pos.Z)
+		if flat.Magnitude < 0.05 then flat = hrp.CFrame.LookVector*V(1,0,1) end
+		if flat.Magnitude < 0.05 then flat = V(0,0,-1) end
+		hrp.CFrame = CFrame.lookAt(pos, pos+flat)
+		if each then each(hrp, hum, a) end
+		if a >= 1 then break end
+		RS.Heartbeat:Wait()
+	end
+	if hrp.Parent then
+		hrp.Anchored = false
+		hrp.AssemblyLinearVelocity = V(0,0,0)
+	end
+	S.pose = nil
+end
+function G.fly(dest, friend)
+	G.stopFly()
+	local hrp = me()
+	if S.busy or not hrp or not dest then return end
+	S.busy = true
+	hidePanel()
+	local from = hrp.Position
+	local dist = (dest-from).Magnitude
+	local mid = (from+dest)/2 + V(0, math.clamp(dist*0.22, 30, 300), 0)
+	local T = math.clamp(dist/260, 2.5, 9)
+	for _, p in ipairs(portals) do p.armed = false end
+	shock(from-V(0,3,0), C.cyan)
+	local sword = W.flySword(my.sword, hrp.CFrame*CF(0,-3,0))
+	local wind = sound("action_falling.mp3", 1, 1)
+	wind.Looped = true
+	if friend then friend.mode = "escort" end
+	local puff = 0
+	travel(function(k) return from:Lerp(mid,k):Lerp(mid:Lerp(dest,k),k) end, T, "fly", function(h, hum, a)
+		sword.CFrame = h.CFrame*CF(0,-feet(h,hum)-0.2,0)
+		if friend then friend.root.CFrame = h.CFrame*CF(0,0.6,-5) end
+		if os.clock()-puff > 0.15 and a < 0.85 then
+			puff = os.clock()
+			local m = fx(h.CFrame*CF(rnd(-30,30),rnd(-18,12),-rnd(35,80)), V(rnd(14,28),rnd(6,11),rnd(14,28)), rgb(236,248,244), 0.9)
+			m.Material, m.Transparency = M.SmoothPlastic, 0.55
+		end
+	end)
+	wind:Destroy()
+	sword:Destroy()
+	shock(dest-V(0,3,0), C.gold)
+	S.safe, S.busy, S.zone = dest, false, false
+end
+function G.teleport(dest)
+	G.stopFly()
+	local hrp = me()
+	if S.busy or not hrp or not dest then return end
+	S.busy = true
+	hidePanel()
+	local f = ui("Frame", {Size=UDim2.new(1,0,1,120), Position=UDim2.fromOffset(0,-60), BackgroundColor3=rgb(8,12,18),
+		BackgroundTransparency=1, BorderSizePixel=0, ZIndex=20}, gui)
+	tween(f, 0.3, {BackgroundTransparency=0})
+	sound("electronicpingshort.wav", 2, 0.6)
+	task.wait(0.4)
+	hrp.Anchored = true
+	hrp.CFrame = CF(dest)
+	for _, p in ipairs(portals) do p.armed = false end
+	task.wait(0.3)
+	hrp.Anchored = false
+	tween(f, 0.5, {BackgroundTransparency=1})
+	Debris:AddItem(f, 0.6)
+	S.safe, S.busy, S.zone = dest, false, false
+end
+function G.ascend(dest)
+	G.stopFly()
+	local hrp = me()
+	if S.busy or not hrp or not dest then return end
+	S.busy = true
+	hidePanel()
+	local from = hrp.Position
+	hrp.Anchored, S.pose = true, "up"
+	announce("☀ CÔNG ĐỨC ĐÃ VIÊN MÃN - ĐỦ ĐỂ THĂNG THIÊN ☀")
+	for i = 1, 3 do sound("electronicpingshort.wav", 3, 0.4) task.wait(0.7) end
+	local beam = Cyl(CF(from+V(0,900,0)), 1800, 18, rgb(255,212,100), M.Neon)
+	local core = Cyl(CF(from+V(0,900,0)), 1800, 7, rgb(255,246,205), M.Neon)
+	beam.Transparency, core.Transparency = 0.75, 0.55
+	beam.Parent, core.Parent = world, world
+	emitter(core, C.gold, 90, 2, 2, 12).SpreadAngle = Vector2.new(180,180)
+	local p1, p2 = from+V(0,450,0), dest+V(0,320,0)
+	travel(function(k)
+		local j = 1-k
+		return from*(j*j*j) + p1*(3*j*j*k) + p2*(3*j*k*k) + dest*(k*k*k)
+	end, 8, "up", function(h)
+		local q = CF(h.Position.X, from.Y+900, h.Position.Z)*rot(0,0,90)
+		beam.CFrame, core.CFrame = q, q
+	end)
+	beam:Destroy()
+	core:Destroy()
+	shock(dest-V(0,3,0), C.gold)
+	S.safe, S.busy, S.zone = dest, false, false
+end
+function G.goTo(key)
+	local A = AREA[key]
+	if key == "tien" and my.realm < 5 then toast("Phải đạt Hóa Thần mới lên được Tiên Cung") return end
+	if not my.sword then toast("Chưa có kiếm, mua ở Kiếm Linh Các rồi mới ngự kiếm được") return end
+	if my.realm < 2 then toast("Chưa đạt Trúc Cơ, chưa ngự kiếm được. Đi bộ theo cầu thang (hoặc bấm Chỉnh)") return end
+	if A and my.rank < A.need then toast("Cần là đệ tử "..RANKS[A.need]) return end
+	G.stand()
+	G.fly(spots[key])
+end
+function G.home()
+	if not my.home then toast("Chưa mua nhà") return end
+	G.stand()
+	G.teleport(my.home)
+end
+function G.gotoDotpha() G.goTo("dotpha") end
+
+---------------- GIAO ĐẤU ----------------
+function G.attack(n, onWin)
+	local hrp = me()
+	if S.busy or not hrp or n.dead then return end
+	if my.realm < 1 then toast("Tu tới Luyện Khí rồi hãy giao chiến (bấm Chỉnh để tăng)") return end
+	S.busy = true
+	hidePanel()
+	local p = n.root.Position
+	for i = 1, 3 do
+		local q = fx(CFrame.lookAt(hrp.Position, p), V(1,8,2.5), swordColor(), 0.35)
+		tween(q, 0.25, {CFrame=CFrame.lookAt(p, p+(p-hrp.Position))})
+		sound("swordslash.wav", 1.5, 1)
+		task.wait(0.25)
+	end
+	shock(p-V(0,2,0), rgb(255,90,90))
+	S.busy, S.zone = false, false
+	my.souls = my.souls+1
+	onWin()
+end
+function G.duel(n, level)
+	G.stopFly()
+	local hrp = me()
+	if S.busy or not hrp then return end
+	S.busy, S.pose = true, "fight"
+	hidePanel()
+	local home, arena = n.root.CFrame, W.arena
+	local A, Bp = (arena*CF(-20,3,0)).Position, (arena*CF(20,3,0)).Position
+	n.mode = "duel"
+	hrp.Anchored = true
+	hrp.CFrame = facing(A, Bp)
+	n.root.CFrame = facing(Bp, A)
+	announce("TỶ THÍ!")
+	task.wait(1)
+	for i = 1, 6 do
+		if not S.alive then return end
+		local from, to = A, Bp
+		if i%2 == 0 then from, to = Bp, A end
+		local q = fx(CFrame.lookAt(from, to), V(1.2,9,3), i%2 == 0 and rgb(255,120,90) or swordColor(), 0.45)
+		tween(q, 0.35, {CFrame=CFrame.lookAt(to, to+(to-from))})
+		sound("swordslash.wav", 1.5, 1)
+		task.wait(0.4)
+		shock(to-V(0,2,0), C.cyan)
+		task.wait(0.2)
+	end
+	local won = my.realm >= level
+	if won then
+		bolt(A+V(0,4,0), Bp, C.gold, 2)
+		announce("CHIẾN THẮNG!")
+		n.root.CFrame = n.root.CFrame*CF(0,-1.5,9)*rot(30,0,0)
+		my.wins, my.money = my.wins+1, my.money+150*level
+	else
+		bolt(Bp+V(0,4,0), A, rgb(255,80,60), 2)
+		announce("THẤT BẠI! Tu vi còn thấp", rgb(255,90,80))
+		hrp.CFrame = hrp.CFrame*CF(0,0,10)
+	end
+	task.wait(2)
+	n.root.CFrame, n.mode = home, "idle"
+	if hrp.Parent then hrp.Anchored = false end
+	S.busy, S.pose, S.zone = false, nil, false
+	if won then G.fortune(8+level*3) end
+end
+
+do -- đấu boss: né vòng đỏ
+local fighting, hp, cd = false, 0, 0
+local info = label(gui, UDim2.new(0.5,-150,0,106), UDim2.fromOffset(300,20), "")
+local atk = button(gui, "⚔ Tung chiêu", UDim2.new(0.5,60,1,-100), UDim2.fromOffset(100,40), function()
+	local hrp = me()
+	if not fighting or not hrp or os.clock()-cd < 0.8 then return end
+	cd = os.clock()
+	local b = W.beast.root.Position
+	if (hrp.Position-b).Magnitude > 130 then toast("Lại gần hơn") return end
+	bolt(hrp.Position, b, swordColor(), 1.6)
+	shock(b, swordColor())
+	hp = hp-(3+my.realm*1.5)
+end)
+local poi = button(gui, "☠ Ném độc", UDim2.new(0.5,-160,1,-100), UDim2.fromOffset(100,40), function()
+	if not fighting or my.poison < 1 then toast("Không có độc dược") return end
+	my.poison, hp = my.poison-1, hp-20
+	shock(W.beast.root.Position, rgb(120,255,80))
+end)
+atk.Visible, poi.Visible = false, false
+function G.bossFight()
+	if fighting or S.busy or not W.beast then return end
+	if my.realm < 1 then toast("Tu tới Luyện Khí đã") return end
+	local c = AREA.dauma.cf
+	task.spawn(function()
+		fighting, hp, S.dialog, S.zone = true, 100, true, false
+		hidePanel()
+		atk.Visible, poi.Visible = true, true
+		local life = 5
+		announce("MA THÚ VƯƠNG THỨC TỈNH!", rgb(255,60,60))
+		while S.alive and hp > 0 and life > 0 do
+			local hrp = me()
+			if not hrp or (hrp.Position-c.Position).Magnitude > 170 then break end
+			info.Text = "Boss "..floor(math.max(0,hp)).."%  |  Mạng "..life
+			local target = hrp.Position-V(0,2.6,0)
+			local mark = Cyl(CF(target), 0.3, 24, rgb(255,30,30), M.Neon)
+			mark.Parent, mark.Transparency = world, 0.5
+			task.wait(1.1)
+			mark:Destroy()
+			bolt(W.beast.root.Position, target, rgb(255,40,90), 3)
+			shock(target, rgb(255,60,60))
+			hrp = me()
+			if hrp and ((hrp.Position-target)*V(1,0,1)).Magnitude < 12 then life = life-1 toast("Trúng đòn!") end
+			task.wait(0.8)
+		end
+		fighting, S.dialog, S.zone = false, false, false
+		atk.Visible, poi.Visible = false, false
+		info.Text = ""
+		if hp <= 0 then
+			announce("HẠ ĐƯỢC MA THÚ VƯƠNG!")
+			my.money, my.souls = my.money+2000, my.souls+1
+			G.fortune(40)
+		else
+			announce("THẤT BẠI", rgb(255,80,80))
+		end
+	end)
+end
+end
+
+---------------- LỆNH BÀI, CỔ TRÙNG, HỒN BINH ----------------
+do
+local lured, thrall, drops = nil, nil, {}
+local function victim(range, skip)
+	local hrp = me()
+	if not hrp then return end
+	local best, bd = nil, range
+	for _, n in ipairs(npcs) do
+		if not n.nm and not n.dead and not n.special and n ~= skip and n.model:IsDescendantOf(workspace)
+			and (n.style == "noi" or n.style == "ngoai") then
+			local d = (n.root.Position-hrp.Position).Magnitude
+			if d < bd then best, bd = n, d end
+		end
+	end
+	return best
+end
+local function fallDown(n)
+	n.dead = true
+	local p = n.root.Position
+	n.model.Parent = nil
+	shock(p-V(0,2,0), rgb(120,40,160))
+	return p
+end
+W.fallDown = fallDown
+local function follow(n, slot)
+	n.mode, n.slot = "follow", slot
+	n.model.Parent = world
+end
+local function addToken()
+	my.tokens = my.tokens+1
+	toast("Lệnh bài: "..my.tokens.."/10")
+	if my.tokens == 10 and my.maquest then
+		W.promote()
+		G.teleport(spots.madien)
+	end
+end
+function G.lure()
+	local n = victim(25)
+	if not n then toast("Không có đệ tử Đạo Tông ở gần") return end
+	lured = n
+	follow(n, 1)
+	toast("Đã dụ được, dẫn tới chỗ vắng")
+end
+function G.strike()
+	local hrp = me()
+	local n = (lured and not lured.dead and lured) or victim(12)
+	if not hrp or not n or (n.root.Position-hrp.Position).Magnitude > 16 then toast("Lại gần mục tiêu") return end
+	for _, q in ipairs(npcs) do
+		if q ~= n and q.mode ~= "follow" and q.mode ~= "ride" and not q.dead and q.model:IsDescendantOf(workspace)
+			and (q.root.Position-n.root.Position).Magnitude < 40 then
+			toast("Chỗ này đông người, dụ đi nơi vắng")
+			return
+		end
+	end
+	local p = fallDown(n)
+	lured = nil
+	my.souls = my.souls+1
+	local token = P(CF(p-V(0,2,0)), V(1.8,2.4,0.5), C.jade, M.Neon)
+	token.Parent = world
+	emitter(token, C.jade, 15, 1, 1.2, 3)
+	drops[#drops+1] = token
+	toast("Lệnh bài rơi ra, tới nhặt")
+end
+function G.pickup(hrp)
+	for i = #drops, 1, -1 do
+		if (drops[i].Position-hrp.Position).Magnitude < 7 then
+			drops[i]:Destroy()
+			table.remove(drops, i)
+			addToken()
+		end
+	end
+end
+local gu = {on=false, power=0, dir=1, target=nil, pos=0}
+local guUI = frame(UDim2.new(0.5,-130,0.5,-60), UDim2.fromOffset(260,70), Vector2.new(0.5,0.5))
+guUI.Visible, guUI.ZIndex = false, 25
+local guLabel = label(guUI, UDim2.new(0,0,0,0), UDim2.new(1,0,0,22), "Bấm vào thanh khi vạch chạm vùng vàng", 12)
+local guBar = ui("Frame", {Position=UDim2.fromOffset(12,34), Size=UDim2.new(1,-24,0,16), BackgroundColor3=rgb(60,50,70), BorderSizePixel=0}, guUI)
+local guMark = ui("Frame", {Size=UDim2.fromOffset(4,22), Position=UDim2.fromScale(0,-0.2), BackgroundColor3=rgb(255,255,255), BorderSizePixel=0}, guBar)
+local guGold = ui("Frame", {Position=UDim2.fromScale(0.42,0), Size=UDim2.fromScale(0.16,1), BackgroundColor3=rgb(255,200,60), BorderSizePixel=0}, guBar)
+local guBtn = button(guUI, "BẤM!", UDim2.fromOffset(12,40), UDim2.new(1,-24,0,24), function() G.guStrike() end)
+local function guClose() gu.on, guUI.Visible, gu.target = false, false, nil end
+function G.guStrike()
+	if not gu.on then return end
+	local p = gu.pos or 0
+	local hit = p >= 0.42 and p <= 0.58
+	gu.power = math.clamp(gu.power + (hit and 0.34 or 0.08), 0, 1)
+	if gu.power >= 1 then
+		local n = gu.target
+		guClose()
+		n.mode, n.slot, n.special = "follow", my.ghosts+1, false
+		my.ghosts = my.ghosts+1
+		n.model.Parent = world
+		toast("Cổ trùng chế ngự được "..(n.nm or "NPC").." - giờ là nô lệ của bạn")
+	elseif not hit then
+		gu.power = gu.power
+	end
+	guLabel.Text = hit and "Trúng vùng vàng!" or "Hụt rồi, thử lại"
+	guGold.BackgroundColor3 = hit and rgb(120,255,160) or rgb(255,200,60)
+end
+connect(RS.Heartbeat, function(dt)
+	if not gu.on then return end
+	local k = (gu.pos or 0) + gu.dir*dt*0.9
+	gu.pos = k
+	if k >= 1 then k, gu.dir = 1, -1 elseif k <= 0 then k, gu.dir = 0, 1 end
+	guMark.Position = UDim2.new(k,-2,-0.2,0)
+	guBar.BackgroundColor3 = rgb(60,50,70)
+end)
+function G.implant()
+	if my.gun < 1 then toast("Mua cổ trùng ở Trùng Chủ (Vạn Ma Điện) trước") return end
+	local n = victim(25)
+	if not n then toast("Không có mục tiêu gần đây") return end
+	my.gun = my.gun-1
+	gu.on, gu.power, gu.target, gu.dir = true, 0, n, 1
+	guLabel.Text = "Cổ trùng bò vào "..(n.nm or "mục tiêu").."... bấm đúng vùng vàng"
+	guUI.Visible = true
+	task.delay(12, function() if gu.on and gu.target == n then guClose() toast("Cổ trùng mất kiểm soát, thử lại sau") end end)
+end
+function G.order()
+	local t = thrall
+	if not t or t.dead or t.mode ~= "follow" then toast("Chưa khống chế ai") return end
+	local n = victim(200, t)
+	if not n then toast("Không có mục tiêu") return end
+	t.mode = "escort"
+	task.spawn(function()
+		local from, goal = t.root.Position, n.root.Position
+		for i = 1, 30 do
+			if not S.alive then return end
+			t.root.CFrame = facing(from:Lerp(goal+V(3,0,0), i/30), goal)
+			task.wait(0.03)
+		end
+		t.mode = "duel"
+		for i = 1, 3 do bolt(t.root.Position+V(0,3,0), goal, rgb(190,30,255), 1) task.wait(0.3) end
+		if not n.dead then fallDown(n) end
+		follow(t, 3)
+		task.wait(1.5)
+		addToken()
+	end)
+end
+function G.summon(free)
+	local hrp = me()
+	if not hrp then return end
+	if not free then
+		if not my.phien then toast("Cần Vạn Hồn Phiên ở Ma Bảo Các") return end
+		if my.souls < 1 then toast("Chưa thu được hồn nào") return end
+		if (S.hon or 0) >= 3 then toast("Tối đa 3 hồn binh") return end
+		my.souls = my.souls-1
+	end
+	S.hon = (S.hon or 0)+1
+	local old = cur
+	cur = world
+	local n = N.npc(CF(hrp.Position-V(0,3,0)), "hon", "Hồn Binh")
+	cur = old
+	for _, p in ipairs(n.model:GetDescendants()) do
+		if p:IsA("BasePart") and p ~= n.root then p.Transparency = 0.45 end
+	end
+	follow(n, 3+S.hon)
+	shock(hrp.Position-V(0,2,0), rgb(160,60,255))
+end
+function G.summonBtn() G.summon(false) end
+end
+
+---------------- TIÊN MA ĐẠI CHIẾN ----------------
+do
+local DARKEN = {{DAO.wall,MA.wall},{DAO.col,MA.col},{DAO.trim,MA.trim},{DAO.stone,MA.stone},{DAO.roof,MA.roof},
+	{DAO.gold,MA.gold},{DAO.jroof,MA.jroof},{DAO.ground,MA.ground},{DAO.tile1,MA.tile1},{DAO.tile2,MA.tile2}}
+local function recolor(folder, list)
+	for _, d in ipairs(folder:GetDescendants()) do
+		if d:IsA("BasePart") then
+			for _, q in ipairs(list) do
+				if d.Color == q[1] then d.Color = q[2] break end
+			end
+		end
+	end
+end
+local function convert(win)
+	S.conquered = win
+	if win == "ma" then
+		recolor(world, DARKEN)
+		for k, A in pairs(AREA) do if not A.ma and A.g then recolor(A.g.core, DARKEN) recolor(A.g.detail, DARKEN) end end
+	else
+		local back = {}
+		for _, q in ipairs(DARKEN) do back[#back+1] = {q[2], q[1]} end
+		for k, A in pairs(AREA) do if A.ma and A.g then recolor(A.g.core, back) recolor(A.g.detail, back) end end
+	end
+end
+function G.war()
+	if S.war then toast("Đại chiến đã xảy ra rồi") return end
+	if S.busy then return end
+	S.war, S.dialog, S.zone = true, true, false
+	G.stand()
+	G.stopFly()
+	hidePanel()
+	local at0 = O*CF(1800,600,-2800)
+	local g = group(at0.Position, 220)
+	Cyl(at0*CF(0,-4,0), 8, 340, rgb(66,56,58), M.Slate, true)
+	for i = 1, 26 do B.rock(at0*CF(rnd(-140,140),-rnd(20,45),rnd(-140,140)), rnd(30,60), rnd(20,40), rnd(30,60)) end
+	cur = g.detail
+	local function army(x, list)
+		local t = {}
+		for i, q in ipairs(list) do
+			local z = -72+i*18
+			local n = N.npc(facing((at0*CF(x+rnd(-8,8),0,z)).Position, (at0*CF(0,0,z)).Position), q[1], q[2])
+			n.mode, n.special = "duel", true
+			t[#t+1] = n
+		end
+		return t
+	end
+	local dao = army(-45, {{"noi"},{"noi"},{"to","Lão Tổ Thiên Ảnh"},{"nguyet","Lão Tổ Nguyệt Hoa"},{"tong","Tông Chủ"},{"noi"},{"noi"}})
+	local ma = army(45, {{"ma"},{"ma"},{"machu","Huyết Ma Lão Tổ"},{"machu","U Minh Lão Tổ"},{"machu","Ma Chủ"},{"ma"},{"ma"}})
+	G.teleport((at0*CF(0,5,105)).Position)
+	for _, s in ipairs({"Lão tổ hai đạo đồng loạt thức tỉnh...", "Huyết hà dâng tận trời, chuông Thiên Ảnh Tông vang chín tiếng!",
+		"Nguyệt Hoa rút kiếm: \"Muốn qua sơn môn, bước qua ta trước!\"", "Huyết Ma cười lớn: \"Ngàn năm ân oán, hôm nay tính một lần!\"",
+		"TIÊN MA ĐẠI CHIẾN!"}) do
+		announce(s, C.paper)
+		task.wait(3)
+	end
+	local scenes = {"Vạn kiếm của Nguyệt Hoa trút xuống như mưa!", "Huyết Ma mở biển máu ngập chiến trường!",
+		"Thiên Ảnh Lão Tổ dẫn chín tầng thiên lôi!", "U Minh Lão Tổ thả vạn quỷ!", "Trời nứt đất lở, hai bên đều trọng thương..."}
+	for i = 1, 45 do
+		if not S.alive then return end
+		local a, b = dao[rnd(1,#dao)], ma[rnd(1,#ma)]
+		if i%2 == 0 then a, b = b, a end
+		local from, to = a.root.Position, b.root.Position
+		local col = i%2 == 0 and rgb(190,40,230) or C.gold
+		bolt(from+V(0,4,0), to, col, rnd(1,3))
+		shock(to-V(0,2,0), col)
+		if i%3 == 0 then
+			local home = a.root.CFrame
+			a.root.CFrame = facing(to+(from-to).Unit*7, to)
+			task.delay(0.5, function() a.root.CFrame = home end)
+		end
+		if i%9 == 0 then announce(scenes[floor(i/9)], col) end
+		if i%5 == 0 then
+			for j = 1, 10 do
+				local p = (at0*CF(rnd(-80,80),0,rnd(-80,80))).Position
+				local s = fx(CF(p+V(0,60,0)), V(0.6,9,0.6), i%10 == 0 and rgb(200,0,30) or C.cyan, 0.6)
+				tween(s, 0.5, {CFrame=CF(p)})
+			end
+		end
+		task.wait(0.45)
+	end
+	local side = (my.path == "ma" and not my.spy) and "ma" or "dao"
+	local win = (my.realm >= 9 and side) or (rnd() < 0.5 and "dao" or "ma")
+	for _, n in ipairs(win == "dao" and ma or dao) do W.fallDown(n) task.wait(0.15) end
+	announce(win == "dao" and "NHÂN ĐẠO CHIẾN THẮNG!" or "MA ĐẠO CHIẾN THẮNG!")
+	convert(win)
+	task.wait(4)
+	S.dialog = false
+	if win ~= side then
+		G.gameOver((side == "ma" and "Ma đạo" or "Nhân đạo").." bại trận. Ngươi bị xử ở lôi đài.\n- KẾT THÚC -")
+		return
+	end
+	if side == "ma" then
+		G.summon(true)
+		G.summon(true)
+		toast("Ma Chủ ban cho ngươi 2 hồn binh")
+		G.teleport(spots.madien)
+	else
+		G.teleport(spots.chinh)
+	end
+end
+end
+
+function G.gameOver(reason)
+	G.stand()
+	S.dialog = true
+	pick(reason.."\n- KẾT THÚC -", {{"Chơi lại", function()
+		my.realm, my.prog, my.money, my.essence, my.blood, my.apt, my.tokens = 0, 0, 9999, 100, false, nil, 0
+		S.dialog, S.tested, S.war = false, false, false
+		refresh() G.apply()
+	end}})
+end
+function G.applyApt(key)
+	local a = APT[key]
+	my.apt, my.rank, S.tested, my.divine = key, a[2], true, key == "hnguyen"
+	refresh()
+	announce(a[1])
+end
+function G.rollApt()
+	if S.tested then toast("Đã đo rồi (bấm Chỉnh nếu muốn đổi)") return end
+	local r = rnd()*100
+	local key = "pham"
+	if r < 1 then key = "hdma" elseif r < 2 then key = "hon" elseif r < 17 then key = "thanh" elseif r < 47 then key = "duong" elseif r < 72 then key = "tu" end
+	G.applyApt(key)
+end
+
+---------------- TƯ CHẤT & THẦN TỬ ----------------
+local function elderHome()
+	local e = W.elder
+	if e then e.root.CFrame, e.mode = e.home, "idle" end
+end
+function G.ceremony()
+	if my.divine or S.busy then return end
+	S.dialog, S.zone = true, false
+	local lines = {"Hỗn Nguyên Đạo Tiên thể... vạn năm mới xuất hiện một người!",
+		"Từ nay ngươi là Thần Tử của Thiên Ảnh Tông. Đệ tử gặp ngươi đều phải hành lễ.",
+		"Trưởng lão, đưa Thần Tử về Thần Tử Điện. Công pháp, tài nguyên tùy ý sử dụng."}
+	local function say(i)
+		if i <= #lines then
+			showPanel("Thánh Chủ: "..lines[i], {{"Tiếp ▶", function() say(i+1) end}})
+			return
+		end
+		hidePanel()
+		my.divine, my.rank = true, 4
+		W.openRanks()
+		refresh()
+		announce("SẮC PHONG THẦN TỬ!")
+		task.wait(2)
+		local e = W.elder
+		if e then e.root.CFrame = facing(spots.thanh+V(7,0,0), spots.thantu) end
+		G.fly(spots.thantu, e)
+		elderHome()
+		S.dialog, S.zone = false, false
+	end
+	say(1)
+end
+-- Đưa người chơi tới khu theo tư chất (chạy đúng cho cả Đạo và Ma)
+local MA_DEST = {hdma="madien", hon="madich", thanh="madich", duong="madich", tu="tuco", pham="madich"}
+local DAO_DEST = {hnguyen="thanh", hddao="noi", hon="noi", thanh="noi", duong="noi", tu="ngoai", pham="tap"}
+local function goAndCheck(dest, friend, label)
+	if not dest then toast("Chưa dựng xong khu này, thử lại sau") return end
+	G.stand()
+	G.fly(dest, friend)
+	local hrp = me()
+	if hrp and (hrp.Position-dest).Magnitude > 40 then
+		G.teleport(dest) -- dự phòng: bay không tới thì dịch chuyển thẳng
+	end
+	if friend then elderHome() end
+	if label then toast(label) end
+end
+function G.applyApt(key)
+	if S.busy then toast("Đang bận, thử lại sau") return end
+	local a = APT[key]
+	if not a then return end
+	my.apt, S.tested, my.divine = key, true, false
+	my.rank = key == "hnguyen" and 3 or a[2]
+	G.stand()
+	W.openRanks()
+	refresh()
+	if W.tablet then setText(W.tablet, "TƯ CHẤT\n"..a[1]) end
+	announce(a[1])
+	task.wait(2)
+	if my.path == "ma" then
+		local d = MA_DEST[key] or "madich"
+		goAndCheck(spots[d], nil, "Ma Chủ đưa ngươi tới "..AREA[d].name)
+		return
+	end
+	if key == "hnguyen" then
+		goAndCheck(spots.thanh, W.elder, "Trưởng lão: Thể chất này phải bẩm báo Thánh Chủ ngay!")
+		G.ceremony()
+		return
+	end
+	local d = DAO_DEST[key] or "tap"
+	goAndCheck(spots[d], W.elder, "Trưởng lão đưa ngươi tới "..AREA[d].name)
+end
+function G.rollApt()
+	if S.tested then toast("Đã đo rồi (bấm Chỉnh nếu muốn đổi)") return end
+	local r = rnd()*100
+	local key = "pham"
+	if my.path == "ma" then
+		if r < 1 then key = "hdma" elseif r < 2 then key = "hon" elseif r < 17 then key = "thanh"
+		elseif r < 47 then key = "duong" elseif r < 72 then key = "tu" end
+	else
+		if r < 0.5 then key = "hnguyen" elseif r < 1.5 then key = "hddao" elseif r < 2.5 then key = "hon"
+		elseif r < 17.5 then key = "thanh" elseif r < 47.5 then key = "duong" elseif r < 72 then key = "tu" end
+	end
+	task.spawn(G.applyApt, key)
+end
+
+---------------- MENU ----------------
+local function keyMenu()
+	pick("Bảng chỉnh", {
+		{"Đổi chủng tộc (roll)", function() chooseRace() end},
+		{"+9999 Kim Nguyên", function() my.money = my.money+9999 refresh() keyMenu() end},
+		{"Tu vi +1 (đang "..REALMS[my.realm]..")", function() G.advance(1) keyMenu() end},
+		{"May mắn luyện đan +25% ("..floor(my.luck*100).."%)", function() my.luck = math.min(1, my.luck+0.25) keyMenu() end},
+		{"Thiện cảm +25% ("..my.love.."%)", function() my.love, S.zone = math.min(100, my.love+25), false keyMenu() end},
+		{"Đổi chủng tộc", function() G.chooseRace() end},
+		{"Chỉnh tư chất", function()
+			local o = {}
+			for _, k in ipairs({"hnguyen","hdma","hon","thanh","duong","tu","pham"}) do
+				o[#o+1] = {APT[k][1], function() G.applyApt(k) end}
+			end
+			pick("Chọn tư chất", o)
+		end},
+		{"Đóng"}})
+end
+function G.key()
+	if S.keyOk then keyMenu() return end
+	if S.picker then S.picker:Destroy() end
+	local f = frame(UDim2.fromScale(0.5,0.4), UDim2.fromOffset(220,104), Vector2.new(0.5,0.5))
+	f.ZIndex, S.picker = 30, f
+	label(f, UDim2.new(), UDim2.new(1,0,0,26), "Nhập key")
+	local tb = ui("TextBox", {Position=UDim2.fromOffset(20,30), Size=UDim2.new(1,-40,0,28), Text="", TextSize=14,
+		Font=Enum.Font.GothamBold, ClearTextOnFocus=false}, f)
+	button(f, "Xác nhận", UDim2.fromOffset(20,66), UDim2.fromOffset(84,28), function()
+		local ok = tb.Text == "1234"
+		f:Destroy()
+		if ok then S.keyOk = true keyMenu() else toast("Sai key") end
+	end)
+	button(f, "Đóng", UDim2.fromOffset(116,66), UDim2.fromOffset(84,28), function() f:Destroy() end)
+end
+function G.bag()
+	if S.sitting or S.busy then toast("Đang bận") return end
+	S.dialog = true
+	local o = {}
+	for _, q in ipairs({{"ngu","Ngũ Đan",25},{"luc","Lục Đan",30},{"kim","Kim Đan",50},{"huyen","Huyền Đan",0}}) do
+		o[#o+1] = {"Dùng "..q[2].." x"..my.pills[q[1]]..(q[1] == "huyen" and " (nhảy 2 cảnh giới)" or " (+"..q[3].."%)"), function()
+			if my.pills[q[1]] < 1 then toast("Không có") return end
+			my.pills[q[1]] = my.pills[q[1]]-1
+			if q[1] == "huyen" then G.advance(2) else G.gain(q[3]) end
+			G.bag()
+		end}
+	end
+	o[#o+1] = {"Đóng", function() S.dialog, S.zone = false, false hidePanel() end}
+	showPanel("Túi đồ - linh thảo: "..my.herbs, o)
+end
+function G.arts0()
+	local names = {dankhi="Dẫn Khí Quyết",nhay="Liên Hoàn Khinh Công",tho="Độn Thổ",di="Thuấn Di",phong="Ngự Phong Bộ",loi="Thiên Lôi",kiem="Vạn Kiếm",huyen="Cửu Chuyển Huyền Công"}
+	local s = ""
+	for k, v in pairs(names) do if my.tech[k] then s = s..v..", " end end
+	pick("Công pháp đã học:\n"..(s == "" and "chưa có (học ở Tàng Thư Các)" or s), {{"Đóng"}})
+end
+function G.arts()
+	pick("Công pháp - tư chất còn "..floor(my.essence).."%", {{my.blood and "TẮT Huyết Tế" or "BẬT Huyết Tế (tu x10)", function() if not my.tech.huyet then toast("Chưa học Huyết Tế") return end my.blood = not my.blood end},{"Xem công pháp đã học", function() G.arts0() end}, {"✨ Đổi pháp thân", function() G.formMenu() end}, {"Đóng"}})
+end
+function G.gender()
+	pick("Giới tính", {{"Nam", function() my.female = false G.apply() end}, {"Nữ", function() my.female = true G.apply() end}})
+end
+function G.equip(sp) my.sword = sp G.apply() end
+local aura = {}
+function G.sprint(keep)
+	local hrp, hum = me()
+	for _, o in ipairs(aura) do o:Destroy() end
+	aura = {}
+	if not keep then my.sprint = not my.sprint end
+	if not hrp then return end
+	if my.sprint then
+		S.orig = S.orig or {hum.WalkSpeed, hum.JumpPower, hum.JumpHeight}
+		local a0, a1 = Instance.new("Attachment", hrp), Instance.new("Attachment", hrp)
+		a0.Position, a1.Position = V(0,1.8,0), V(0,-2,0)
+		local tr = Instance.new("Trail")
+		tr.Attachment0, tr.Attachment1, tr.Lifetime, tr.LightEmission = a0, a1, 0.6, 1
+		tr.Color, tr.Transparency = ColorSequence.new(C.cyan, C.gold), NumberSequence.new(0.3,1)
+		tr.Parent = hrp
+		aura = {a0, a1, tr, emitter(a1, C.gold, 45, 1.6, 0.8, 8)}
+		toast("Tăng tốc: BẬT")
+	else
+		if S.orig then hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = S.orig[1], S.orig[2], S.orig[3] S.orig = nil end
+		toast("Tăng tốc: TẮT")
+	end
+end
+
+---------------- TUYỆT CHIÊU ----------------
+do
+local cd = 0
+local function forward(hrp)
+	local v = hrp.CFrame.LookVector*V(1,0,1)
+	return v.Magnitude > 0.1 and v.Unit or V(0,0,-1)
+end
+function G.skill(kind)
+	local hrp = me()
+	if not hrp then return end
+	if not my.tech[kind] then toast("Chưa học, tới Tàng Thư Các") return end
+	if S.busy or S.sitting or os.clock()-cd < 2 then return end
+	cd = os.clock()
+	local cf = hrp.CFrame
+	if kind == "di" then
+		local p = hrp.Position
+		hrp.CFrame = cf+forward(hrp)*40
+		bolt(p, hrp.Position, C.cyan, 0.8)
+		shock(hrp.Position-V(0,2.5,0), C.cyan)
+	elseif kind == "tho" then
+		G.stopFly()
+		S.busy = true
+		local dir = forward(hrp)
+		hrp.Anchored = true
+		for i = 1, 36 do
+			local a = i/36
+			local y = a < 0.2 and -a*40 or (a > 0.8 and -(1-a)*40 or -8)
+			hrp.CFrame = cf+dir*(a*55)+V(0,y,0)
+			if i%4 == 0 then
+				local d = fx(CF(cf.Position+dir*(a*55)-V(0,3,0)), V(6,2.5,6), rgb(150,115,75), 0.6)
+				d.Material = M.Ground
+				tween(d, 0.6, {Transparency=1})
+			end
+			task.wait(0.03)
+		end
+		hrp.Anchored, S.busy = false, false
+	else
+		for i = 1, (kind == "loi" and 6 or 18) do
+			local target = (cf*CF(rnd(-18,18),-2,-rnd(15,50))).Position
+			if kind == "loi" then
+				bolt(target+V(rnd(-10,10),70,0), target, rgb(170,200,255), 1.6)
+				shock(target, C.cyan)
+			else
+				local s = fx(CFrame.lookAt(target+V(0,55,0), target), V(0.8,0.8,10), my.sword and my.sword[4] or C.cyan, 0.6)
+				tween(s, 0.45, {CFrame=CFrame.lookAt(target, target+V(0,-55,0))})
+			end
+			task.wait(0.08)
+		end
+	end
+end
+end
+connect(UIS.JumpRequest, function()
+	local _, hum = me()
+	if hum and my.tech.nhay and not S.busy then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+end)
+
+---------------- BẢN ĐỒ ----------------
+do
+local map = frame(UDim2.fromScale(0.5,0.52), UDim2.fromOffset(350,336), Vector2.new(0.5,0.5))
+map.Visible, map.ZIndex, map.BackgroundTransparency, map.BackgroundColor3 = false, 12, 0, rgb(34,62,52)
+local title = label(map, UDim2.new(), UDim2.new(1,0,0,18), "BẢN ĐỒ", 12)
+local spotsOn = {{"makiem","🗡 Ma Kiếm",330,40},{"tuco","📜 Ma Thư",60,165},{"trungco","🕷 Trùng Các",300,175},{"baoco","💎 Bảo Các",240,70},{"huyet","🩸 Huyết Trì",110,15},{"malao","⛓ Ma Lao",20,205},{"luyan","⚗ Luyện Đan",260,200},{"uyen","🏯 Thiên Uyển",300,40},{"mato","💀 Tổ Địa",175,40},{"trai","☯ Trại Đạo",50,90},{"madien","👹 Ma Điện",175,120},{"dauma","⚔ Đấu Trường",300,120},
+	{"madich","🌺 Ma Dịch",50,230},{"ma","⛩ Ma Môn",175,240}}
+local function px(x) return 175+math.clamp(x/560,-1,1)*125 end
+local function py(z) return 240+math.clamp(z/1170,-1,0.2)*200 end
+for _, q in ipairs(spotsOn) do
+	button(map, q[2], UDim2.fromOffset(q[3]-40, q[4]-10), UDim2.fromOffset(80,20), function() map.Visible = false G.goTo(q[1]) end, rgb(62,20,72))
+end
+button(map, "✖ Đóng", UDim2.fromOffset(236,308), UDim2.fromOffset(106,22), function() map.Visible = false end)
+local dot = ui("Frame", {Size=UDim2.fromOffset(12,12), AnchorPoint=Vector2.new(0.5,0.5), BackgroundColor3=rgb(255,30,30), ZIndex=20}, map)
+ui("UICorner", {CornerRadius=UDim.new(1,0)}, dot)
+function G.map() map.Visible = not map.Visible end
+function G.mapStep(p)
+	if not map.Visible then return end
+	local rel = p-O.Position
+	dot.Position = UDim2.fromOffset(px(rel.X), py(rel.Z))
+end
+end
+for _, A in pairs(AREA) do -- biển tên nổi trên mỗi khu
+	cur = world
+	local mark = P(A.cf*CF(0,85,0), V(1,1,1), C.cyan)
+	mark.Transparency = 1
+	local bg = Instance.new("BillboardGui", mark)
+	bg.Size, bg.MaxDistance, bg.AlwaysOnTop = UDim2.fromOffset(130,18), 2500, true
+	label(bg, UDim2.new(), UDim2.fromScale(1,1), "◆ "..A.name, 11).TextColor3 = C.gold
+end
+
+local maMapF, maStepF = G.map, G.mapStep
+do
+---------------- BẢN ĐỒ ----------------
+do
+local map = frame(UDim2.fromScale(0.5,0.52), UDim2.fromOffset(350,336), Vector2.new(0.5,0.5))
+map.Visible, map.ZIndex, map.BackgroundTransparency, map.BackgroundColor3 = false, 12, 0, rgb(34,62,52)
+local title = label(map, UDim2.new(), UDim2.new(1,0,0,18), "BẢN ĐỒ", 12)
+local function px(x) return 8+math.clamp((x+1485)/3105,0,1)*334 end
+local function py(z) return 22+math.clamp((z+3105)/3915,0,1)*278 end
+local names = { -- khu, chữ, lệch x, lệch y (để nút không đè nhau)
+	{"lang","⚰ Lăng Tổ"},{"hai","🏛 Hải Đài"},{"thanh","✨ Thánh Điện"},{"thantu","👑 Thần Tử"},{"chinh","🏯 Chính Điện"},{"thu","📜 Tàng Thư",0,-7},
+	{"tldien","Trưởng Lão",18,6},{"nguyethoa","🌙 Nguyệt Hoa"},{"kiem","🗡 Kiếm Linh"},{"noi","Nội Môn"},{"baocac","💎 Bảo Các",10,4},
+	{"dotpha","⚡ Đột Phá",12,0},{"ngoai","Ngoại Môn",-7,-3},{"tap","Tạp Dịch"},{"dau","⚔ Đấu Trường"},
+	{"son","⛩ Sơn Môn"},{"yphuc","👘 Y Phục",34,3},{"tuyen","💧 Linh Tuyền"},{"trac","Trắc Linh",0,9},
+}
+local links = {{"trac","son"},{"son","tap"},{"tap","tuyen"},{"son","ngoai"},{"son","yphuc"},{"ngoai","noi"},{"ngoai","dau"},
+	{"ngoai","kiem"},{"ngoai","baocac"},{"kiem","nguyethoa"},{"noi","dotpha"},{"noi","thu"},{"noi","tldien"},{"noi","chinh"},
+	{"chinh","lang"},{"chinh","thantu"},{"chinh","thanh"}}
+for _, l in ipairs(links) do
+	local A, Z = AREA[l[1]], AREA[l[2]]
+	local ax, ay, bx, by = px(A.x), py(A.z), px(Z.x), py(Z.z)
+	local dx, dy = bx-ax, by-ay
+	ui("Frame", {AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromOffset((ax+bx)/2,(ay+by)/2), BorderSizePixel=0,
+		Size=UDim2.fromOffset(math.sqrt(dx*dx+dy*dy),3), Rotation=math.deg(math.atan2(dy,dx)), BackgroundColor3=rgb(210,200,165)}, map)
+end
+local function go(key) map.Visible = false G.goTo(key) end
+for _, q in ipairs(names) do
+	local A = AREA[q[1]]
+	if A then
+	local x = math.clamp(px(A.x)+(q[3] or 0), 36, 314)
+	button(map, q[2], UDim2.fromOffset(x-35, py(A.z)+(q[4] or 0)-8), UDim2.fromOffset(70,16), function() go(q[1]) end, rgb(70,34,40))
+	end
+end
+for i, q in ipairs({{"thuyen","⛵ Phi Thuyền"},{"tien","☁ Tiên Cung"}}) do
+	button(map, q[2], UDim2.fromOffset(8+(i-1)*114,308), UDim2.fromOffset(108,22), function() go(q[1]) end)
+end
+button(map, "✖ Đóng", UDim2.fromOffset(236,308), UDim2.fromOffset(106,22), function() map.Visible = false end)
+local dot = ui("Frame", {Size=UDim2.fromOffset(12,12), AnchorPoint=Vector2.new(0.5,0.5), BackgroundColor3=rgb(255,30,30), ZIndex=20}, map)
+ui("UICorner", {CornerRadius=UDim.new(1,0)}, dot)
+ui("UIStroke", {Color=rgb(255,255,255), Thickness=2}, dot)
+function G.map() map.Visible = not map.Visible end
+function G.mapStep(p) -- chạy mỗi khung hình
+	if not map.Visible then return end
+	local rel = p-O.Position
+	dot.Position = UDim2.fromOffset(px(rel.X), py(rel.Z))
+	local best, bd
+	for k, A in pairs(AREA) do
+		local d = ((p-A.cf.Position)*V(1,0,1)).Magnitude
+		if not bd or d < bd then best, bd = A, d end
+	end
+	title.Text = "BẢN ĐỒ - đang ở gần: "..best.name
+end
+end
+for _, A in pairs(AREA) do -- biển tên nổi trên mỗi khu
+	cur = world
+	local mark = P(A.cf*CF(0,85,0), V(1,1,1), C.cyan)
+	mark.Transparency = 1
+	local bg = Instance.new("BillboardGui", mark)
+	bg.Size, bg.MaxDistance, bg.AlwaysOnTop = UDim2.fromOffset(130,18), 2500, true
+	label(bg, UDim2.new(), UDim2.fromScale(1,1), "◆ "..A.name, 11).TextColor3 = C.gold
+end
+
+
+end
+local daoMapF, daoStepF = G.map, G.mapStep
+G.map = function() if my.path == "ma" then maMapF() else daoMapF() end end
+G.mapStep = function(p) if my.path == "ma" then maStepF(p) else daoStepF(p) end end
+---------------- HIỆU ỨNG MÔI TRƯỜNG ----------------
+local blur = Instance.new("BlurEffect", Lighting)
+blur.Size = 0
+local cc = Instance.new("ColorCorrectionEffect", Lighting)
+cc.Saturation, cc.Contrast, cc.TintColor = 0.1, 0.08, rgb(240,250,240)
+local bloom = Instance.new("BloomEffect", Lighting)
+bloom.Intensity, bloom.Size, bloom.Threshold = 0.6, 24, 1.2
+local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+local oldAtmo = atmo and {atmo.Density, atmo.Color, atmo.Haze}
+local madeAtmo = not atmo
+atmo = atmo or Instance.new("Atmosphere", Lighting)
+atmo.Density, atmo.Color, atmo.Haze = 0.22, rgb(200,226,255), 1.2
+local oldTime, oldZoom = Lighting.ClockTime, lp.CameraMaxZoomDistance
+Lighting.ClockTime = 14.5
+lp.CameraMaxZoomDistance = 500
+
+---------------- VÒNG LẶP ----------------
+do
+local POSE = {
+	up = {R15={RightShoulder=rot(0,0,45),LeftShoulder=rot(0,0,-45),Neck=rot(22,0,0)},
+		R6={["Right Shoulder"]=rot(-45,0,0),["Left Shoulder"]=rot(-45,0,0),Neck=rot(-22,0,0)}},
+	fly = {R15={RightShoulder=rot(-18,0,16),LeftShoulder=rot(-18,0,-16),RightHip=rot(8,0,0),LeftHip=rot(-8,0,0)},
+		R6={["Right Shoulder"]=rot(-18,0,-16),["Left Shoulder"]=rot(-18,0,16)}},
+	sit = {R15={RightHip=CFrame.fromEulerAnglesYXZ(rad(85),rad(-38),0),LeftHip=CFrame.fromEulerAnglesYXZ(rad(85),rad(38),0),
+			RightKnee=rot(-125,0,0),LeftKnee=rot(-125,0,0),RightShoulder=rot(35,0,12),LeftShoulder=rot(35,0,-12),RightElbow=rot(35,0,0),LeftElbow=rot(35,0,0)},
+		R6={["Right Hip"]=rot(0,0,82),["Left Hip"]=rot(0,0,-82),["Right Shoulder"]=rot(0,0,35),["Left Shoulder"]=rot(0,0,-35)}},
+	slash1 = {R15={RightShoulder=rot(115,0,45),LeftShoulder=rot(10,0,-20)}, R6={["Right Shoulder"]=rot(0,30,110)}},
+	slash2 = {R15={RightShoulder=rot(80,0,-45),LeftShoulder=rot(10,0,-20)}, R6={["Right Shoulder"]=rot(0,-40,85)}},
+	slash3 = {R15={RightShoulder=rot(165,0,0),LeftShoulder=rot(150,0,0)}, R6={["Right Shoulder"]=rot(0,0,170),["Left Shoulder"]=rot(0,0,-170)}},
+	fight = {R15={RightShoulder=rot(95,0,10),LeftShoulder=rot(20,0,-25),RightHip=rot(28,0,0),LeftHip=rot(-22,0,0)},
+		R6={["Right Shoulder"]=rot(0,0,95),["Left Shoulder"]=rot(0,0,-25),["Right Hip"]=rot(0,0,25),["Left Hip"]=rot(0,0,20)}},
+}
+connect(RS.Stepped, function()
+	if not S.pose then return end
+	local _, hum, c = me()
+	if not hum then return end
+	local set = POSE[S.pose][hum.RigType == Enum.HumanoidRigType.R15 and "R15" or "R6"]
+	for _, m in ipairs(c:GetDescendants()) do
+		if m:IsA("Motor6D") and set[m.Name] then m.Transform = set[m.Name] end
+	end
+end)
+end
+local function bow(n, hrp) -- Thần Tử đi tới đâu ai cũng phải hành lễ
+	if not my.divine or not hrp then return false end
+	local m = n.mode
+	local elders = {lao=true, tong=true, to=true, chu=true, nguyet=true, votran=true, thanhchu=true} -- trưởng lão trở lên không cần hành lễ
+	if elders[n.style] then return false end
+	if m == "follow" or m == "ride" or m == "duel" or m == "float" or m == "escort" then return false end
+	local p = n.root.Position
+	if (hrp.Position-p).Magnitude > 22 then
+		if n.bowed then n.bowed = false n.root.CFrame = facing(p, hrp.Position) end
+		return false
+	end
+	n.bowed = true
+	n.root.CFrame = facing(p, hrp.Position)*rot(-38,0,0)
+	N.limbs(n, 1.5, 1.5, rad(38), rad(38))
+	if os.clock()-(S.bowT or 0) > 5 then S.bowT = os.clock() toast("\"Bái kiến Thần Tử!\"") end
+	return true
+end
+local tick_ = 0
+connect(RS.Heartbeat, function(dt)
+	local t = os.clock()
+	local camPos = workspace.CurrentCamera.CFrame.Position
+	local hrp, hum = me()
+	for _, n in ipairs(npcs) do
+		if n.model.Parent and (n.always or n.mode == "follow" or (n.root.Position-camPos).Magnitude < 220) and n.model:IsDescendantOf(workspace) then
+			if not bow(n, hrp) then N.animate(n, t, dt, hrp) end
+		end
+	end
+	for _, u in ipairs(ups) do
+		if not u.area or u.area.near then u.fn(t) end
+	end
+	if my.sprint and hum then
+		hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = my.tech.phong and 100 or 70, 95, 20
+	end
+	local flying = hum and G.flyStep(hrp, hum)
+	for _, b in ipairs(gui:GetChildren()) do
+		if b:IsA("TextButton") then
+			local t = b.Text
+			if t:find("Thiên Lôi") or t:find("Vạn Kiếm") or t:find("Độn thổ") or t:find("Thuấn di") then
+				b.Visible = my.path ~= "ma"
+			end
+		end
+	end
+	if G.fightStep then G.fightStep(dt, t, hrp) end
+	if hrp then G.mapStep(hrp.Position) end
+	blur.Size = S.pose == "fly" and 6 or 0
+	tick_ = tick_+dt
+	if tick_ < 0.25 then return end
+	tick_ = 0
+	for _, g in ipairs(cull) do
+		local near = (camPos-g.pos).Magnitude < g.r+450
+		if near ~= g.near then
+			g.near = near
+			g.detail.Parent = near and g.core or nil
+		end
+	end
+	if not hrp then return end
+	local p = hrp.Position
+	if S.busy then return end
+	if S.safe and not flying then -- rơi khỏi núi thì được đỡ về
+		if hum.FloorMaterial ~= Enum.Material.Air then
+			S.safe = p+V(0,2,0)
+		elseif p.Y < S.safe.Y-90 then
+			hrp.CFrame = CF(S.safe)
+			hrp.AssemblyLinearVelocity = V(0,0,0)
+			toast("Linh khí đỡ bạn trở lại")
+			return
+		end
+	end
+	stepL.Text = ""
+	for _, q in ipairs(climbs) do
+		local rel = (p-q.s)*V(1,0,1)
+		local along = rel:Dot(q.dir)
+		if along > 0 and along < q.n*q.dep and (rel-q.dir*along).Magnitude < 18 then
+			stepL.Text = "Thiên Thê: bậc "..(q.first+floor(along/q.dep)).." / 1000"
+		end
+	end
+	for _, q in ipairs(portals) do
+		local off = p-q.pos
+		local flat = V(off.X,0,off.Z).Magnitude
+		if flat > 12 then q.armed = true end
+		if q.armed and flat < 6 and math.abs(off.Y) < 9 then
+			task.spawn((q.instant or not my.sword) and G.teleport or G.fly, q.dest)
+			return
+		end
+	end
+	if S.dialog or S.sitting then return end
+	local best, bd = nil, math.huge
+	for _, z in ipairs(zones) do
+		if (not z.path or z.path == my.path) and (not z.on or z.on()) then
+			local off = p-(z.npc and z.npc.root.Position or z.pos)
+			local d = V(off.X,0,off.Z).Magnitude
+			if d < z.r and math.abs(off.Y) < 9 and d < bd then best, bd = z, d end
+		end
+	end
+	if best ~= S.zone then
+		S.zone = best
+		if best then showPanel(best.title, best.opts()) else hidePanel() end
+	end
+end)
+connect(lp.CharacterAdded, function()
+	G.stopFly()
+	S.sitting, S.busy, S.pose, S.zone, S.safe, S.orig = false, false, nil, false, nil, nil
+	hidePanel()
+	task.wait(1.5)
+	G.apply()
+	if my.sprint then G.sprint(true) end
+end)
+
+---------------- VFX, CHIẾN ĐẤU, PHÁP THÂN, NGŨ HÀNH ----------------
+REALMS[16] = "Hỗn Nguyên Kim Tiên"
+do -- đánh thường + đấu tự do
+local foes, fighting, hp, combo, last, wave = {}, false, 100, 0, 0, 0
+local hpL = label(gui, UDim2.new(0.5,-150,0,106), UDim2.fromOffset(300,22), "", 15)
+local function dmg() return (10+my.realm*3+(my.sword and my.sword[5]*5 or 0))*(my.dmgMul or 1) end
+local function clearFoes()
+	for _, f in ipairs(foes) do f.n.dead = true f.n.model:Destroy() end
+	foes, fighting = {}, false
+	hpL.Text = ""
+end
+local function spawnFoe()
+	wave = wave+1
+	local a = rnd()*6.283
+	local c = AREA.dauma.cf
+	local old = cur
+	cur = world
+	local n = N.npc(c*CF(cos(a)*70,4,sin(a)*70), rnd() < 0.5 and "gian" or "phan", "Đấu Sĩ "..wave)
+	weldTo(n.hand, CF(0,-1,-1.8), V(0.2,0.3,3.6), rgb(255,80,70), M.Neon)
+	cur = old
+	n.mode, n.special = "foe", true
+	local max = 40+wave*8+my.realm*6
+	local tagg = Instance.new("BillboardGui", n.root)
+	tagg.Size, tagg.StudsOffset, tagg.AlwaysOnTop = UDim2.fromOffset(90,14), V(0,5.5,0), true
+	local t = label(tagg, UDim2.new(), UDim2.fromScale(1,1), "❤ "..max, 12)
+	foes[#foes+1] = {n=n, hp=max, t=t, cd=0}
+end
+function G.hit(pos, radius, amount)
+	for i = #foes, 1, -1 do
+		local f = foes[i]
+		if (f.n.root.Position-pos).Magnitude <= radius then
+			f.hp = f.hp-amount
+			f.t.Text = "❤ "..math.max(0, floor(f.hp))
+			local q = fx(CF(f.n.root.Position), V(3,3,3), rgb(255,230,150), 0.3)
+			tween(q.Mesh, 0.3, {Scale=V(9,9,9)})
+			tween(q, 0.3, {Transparency=1})
+			if f.hp <= 0 then
+				shock(f.n.root.Position-V(0,2,0), rgb(255,90,90))
+				f.n.dead = true
+				f.n.model:Destroy()
+				table.remove(foes, i)
+				my.money, my.wins = my.money+80, my.wins+1
+				G.fortune(3)
+			end
+		end
+	end
+end
+function G.swing()
+	local hrp = me()
+	if not hrp or S.busy or S.sitting or os.clock()-last < 0.35 then return end
+	combo = (os.clock()-last < 1.2) and combo%3+1 or 1
+	last = os.clock()
+	S.pose = "slash"..combo
+	task.delay(0.22, function() if S.pose and S.pose:sub(1,5) == "slash" then S.pose = nil end end)
+	local col = my.sword and my.sword[4] or rgb(255,255,255)
+	local front = hrp.CFrame*CF(0,0,-5)
+	local tilt = ({35,-35,90})[combo]
+	for i = -5, 5 do -- vệt kiếm hình lưỡi liềm
+		local a = i*0.22
+		local p = P(hrp.CFrame*CF(0,0.3,-1)*rot(0,0,tilt)*CF(sin(a)*6, 0, -cos(a)*6)*CFrame.Angles(0,-a,0), V(1.5,0.2,0.7-math.abs(i)*0.08), col, M.Neon)
+		p.Parent = world
+		tween(p, 0.25, {Transparency=1})
+		Debris:AddItem(p, 0.3)
+	end
+	sound(combo == 3 and "swordlunge.wav" or "swordslash.wav", 1.2, 1)
+	if combo == 3 then shock(front.Position-V(0,2,0), col) end
+	G.hit(front.Position, combo == 3 and 13 or 9, dmg()*(combo == 3 and 1.8 or 1))
+end
+function G.fightStart()
+	if fighting then clearFoes() toast("Đã dừng đấu") return end
+	G.stopFly()
+	fighting, hp, wave = true, 100, 0
+	announce("KHAI CHIẾN!", rgb(255,120,80))
+	for i = 1, 3 do spawnFoe() end
+end
+function G.fightStep(dt, t, hrp)
+	if not fighting or not hrp then return end
+	if (hrp.Position-AREA.dauma.cf.Position).Magnitude > 190 then clearFoes() toast("Rời đấu trường") return end
+	if #foes < math.min(5, 3+floor(wave/6)) then spawnFoe() end
+	for _, f in ipairs(foes) do
+		local p = f.n.root.Position
+		local flat = (hrp.Position-p)*V(1,0,1)
+		if flat.Magnitude > 4.5 then
+			p = p+flat.Unit*math.min(flat.Magnitude, 13*dt)
+			N.limbs(f.n, sin(t*9)*0.6, -sin(t*9)*0.6, -sin(t*9)*0.6, sin(t*9)*0.6)
+		else
+			N.limbs(f.n, 0.2, 1.5+sin(t*10)*1.1, 0.2, -0.2)
+			f.cd = f.cd+dt
+			if f.cd > 1.3 then
+				f.cd = 0
+				hp = hp-math.max(2, (9+wave*0.4)*(1-my.armor*2)-my.realm*0.5)
+				shock(hrp.Position-V(0,2,0), rgb(255,60,60))
+			end
+		end
+		f.n.root.CFrame = facing(p, hrp.Position)
+	end
+	hp = math.min(100, hp+dt*1.5)
+	hpL.Text = "❤ Sinh lực "..math.max(0,floor(hp)).."  |  Đấu sĩ thứ "..wave
+	if hp <= 0 then clearFoes() announce("BẠI TRẬN! Hãy tu luyện thêm", rgb(255,80,80)) end
+end
+button(gui, "⚔ Đánh", UDim2.new(1,-190,1,-86), UDim2.fromOffset(78,44), function() act("swing") end, rgb(150,50,40))
+local sk = G.skill
+function G.skill(kind)
+	local hrp = me()
+	if not hrp then return end
+	local cf = hrp.CFrame
+	sk(kind)
+	if my.tech[kind] and (kind == "loi" or kind == "kiem") then G.hit((cf*CF(0,0,-30)).Position, 28, dmg()*3) end
+end
+end
+
+do -- pháp thân: công pháp làm thay đổi cơ thể
+local orbit = {}
+local FORMS = { -- tên, màu chính, màu phụ, số vật bay
+	dankhi={"Dẫn Khí Thể",rgb(120,255,170),rgb(220,255,230),6}, loi={"Lôi Thần Thể",rgb(90,160,255),rgb(230,240,255),10},
+	kiem={"Vạn Kiếm Thể",rgb(150,240,255),C.gold,8}, tho={"Thổ Linh Thể",rgb(190,140,80),rgb(110,90,70),8},
+	di={"Hư Không Thể",rgb(170,90,255),rgb(40,10,80),7}, phong={"Ngự Phong Thể",rgb(200,255,250),rgb(120,220,230),14},
+	huyen={"Kim Cang Bất Hoại",rgb(255,200,40),rgb(255,245,180),12}, nhay={"Đằng Vân Thể",rgb(245,248,255),rgb(190,215,255),8},
+}
+W.forms = FORMS
+function G.formMenu()
+	local o = {}
+	for k, f in pairs(FORMS) do
+		if my.tech[k] then o[#o+1] = {f[1], function() my.form = k G.apply() announce(f[1], f[2]) local h = me() if h then shock(h.Position-V(0,2,0), f[2]) end end} end
+	end
+	o[#o+1] = {"Tắt pháp thân", function() my.form = nil G.apply() end}
+	pick(#o > 1 and "Chọn pháp thân" or "Chưa học công pháp nào (Tàng Thư Các)", o)
+end
+local apply0, undress0 = G.apply, G.undress
+local extra = {}
+function G.undress()
+	undress0()
+	for _, p in ipairs(extra) do p:Destroy() end
+	extra, orbit = {}, {}
+end
+local function add(base, c0, size, color, mat, ball)
+	local old = cur
+	cur = world
+	local p, w = weldTo(base, c0, size, color, mat or M.Neon, ball)
+	cur = old
+	extra[#extra+1] = p
+	return p, w
+end
+function G.apply()
+	apply0() -- gọi G.undress bên trong
+	local hrp, _, ch = me()
+	if not hrp then return end
+	local f = my.form and FORMS[my.form]
+	if f then
+		local hl = Instance.new("Highlight")
+		hl.FillColor, hl.OutlineColor, hl.FillTransparency = f[2], f[3], my.form == "huyen" and 0.35 or 0.7
+		hl.Adornee, hl.Parent = ch, world
+		extra[#extra+1] = hl
+		for i = 1, f[4] do
+			local size = my.form == "kiem" and V(0.25,0.25,4.2) or (my.form == "tho" and V(1.2,1.2,1.2) or (my.form == "phong" and V(2.2,0.12,0.2) or V(0.7,0.7,0.7)))
+			local p, w = add(hrp, CF(), size, i%2 == 0 and f[2] or f[3], my.form == "tho" and M.Rock or M.Neon, my.form ~= "kiem" and my.form ~= "tho" and my.form ~= "phong")
+			orbit[#orbit+1] = {w=w, i=i, n=f[4], kind=my.form}
+			if i <= 3 then emitter(p, f[2], 12, 0.9, 0.8, 3) end
+		end
+		local aura = add(hrp, CF(0,-2.6,0), V(7,0.2,7), f[2])
+		aura.Transparency = 0.75
+		emitter(aura, f[2], 35, 2.2, 1, 6)
+		light(aura, f[2], 24)
+	end
+	if my.realm >= 11 then -- pháp tướng Thiên Đế
+		local gold, pale = rgb(170,40,220), rgb(190,20,50)
+		for i = 1, 24 do
+			local _, w = add(hrp, CF(), V(0.35,1.9,0.35), i%2 == 0 and gold or pale)
+			orbit[#orbit+1] = {w=w, i=i, n=24, kind="ring", r=7.5}
+		end
+		for i = 1, 16 do
+			local _, w = add(hrp, CF(), V(0.25,1.1,0.25), pale)
+			orbit[#orbit+1] = {w=w, i=i, n=16, kind="ring", r=4.6, back=true}
+		end
+		for _, side in ipairs({-1,1}) do
+			for i = 1, 6 do
+				local p = add(hrp, CF(side*(1.4+i*0.9), 0.6+i*0.55, 1.3)*rot(0,side*-15,side*(-25-i*9)), V(0.28,6.5-i*0.45,0.12), i%2 == 0 and gold or pale)
+				p.Transparency = 0.2
+			end
+		end
+		local lotus = add(hrp, CF(0,-2.85,0), V(12,0.1,12), gold)
+		lotus.Transparency = 0.8
+		for i = 1, 12 do add(hrp, CF(0,-2.7,0)*rot(0,i*30,0)*CF(0,0,-5.4)*rot(25,0,0), V(1.9,0.15,3), i%2 == 0 and gold or pale).Transparency = 0.25 end
+		emitter(lotus, pale, 40, 1.4, 2.5, 5)
+	end
+end
+ups[#ups+1] = {fn=function(t)
+	for _, o in ipairs(orbit) do
+		if o.w.Parent then
+			local a = o.i/o.n*6.283
+			local k = o.kind
+			if k == "ring" then
+				local q = a + (o.back and -t or t*0.5)
+				o.w.C0 = CF(0,2.2,2.2)*CF(cos(q)*o.r, sin(q)*o.r, o.back and 0.3 or 0)*CFrame.Angles(0,0,q-1.5708)
+			elseif k == "kiem" then
+				o.w.C0 = CF(0,1.5,2.4)*CFrame.Angles(0,0,(a-3.14)*0.55)*CF(0,3.6+sin(t*3+o.i)*0.3,0)*CFrame.Angles(1.5708,0,0)
+			elseif k == "loi" then
+				o.w.C0 = CF(sin(t*13+o.i*7)*2.4, sin(t*11+o.i*3)*3, cos(t*17+o.i*5)*2.4)
+			else
+				local q = a + t*(k == "phong" and 5 or 1.8)
+				o.w.C0 = CF(cos(q)*3.4, (k == "phong" or k == "nhay") and -2+(o.i%3)*(k == "nhay" and 0.15 or 1.6) or sin(t*2+o.i)*1.4, sin(q)*3.4)*CFrame.Angles(0,-q,0)
+			end
+		end
+	end
+end}
+end
+
+---------------- DỌN DẸP & MỞ ĐẦU ----------------
+function G.clean()
+	S.alive, S.sitting = false, false
+	for _, c in ipairs(conns) do c:Disconnect() end
+	G.stopFly()
+	if my.sprint then G.sprint() end
+	G.undress()
+	local hrp = me()
+	if hrp then
+		hrp.Anchored = false
+		if hrp.Position.Y > startCF.Y+500 then
+			hrp.CFrame = startCF+V(0,5,0)
+			hrp.AssemblyLinearVelocity = V(0,0,0)
+		end
+	end
+	for _, g in ipairs(cull) do g.detail:Destroy() end
+	world:Destroy() gui:Destroy() blur:Destroy() cc:Destroy() bloom:Destroy()
+	if madeAtmo then atmo:Destroy() else atmo.Density, atmo.Color, atmo.Haze = oldAtmo[1], oldAtmo[2], oldAtmo[3] end
+	Lighting.ClockTime, lp.CameraMaxZoomDistance = oldTime, oldZoom
+end
+env.TienDaoClean = G.clean
+my.rank = 1
+local MA_BTNS = {}
+for i, t in ipairs({{"🎭 Dụ đi","lure"},{"🗡 Đánh lén","strike"},{"🐛 Thả cổ","implant"},{"☠ Sai khiến","order"},{"👻 Triệu hồn","summonBtn"},{"🌀 Hút hồn","hut"},{"🩸 Mưa máu","mua"}}) do
+	MA_BTNS[i] = button(gui, t[1], UDim2.new(0,6+((i-1)%2)*92,0.45,floor((i-1)/2)*32), UDim2.fromOffset(86,28), function()
+		if t[2] == "hut" or t[2] == "mua" then act("skill", t[2]) else act(t[2]) end
+	end, rgb(62,20,72))
+end
+ups[#ups+1] = {fn=function() for _, b in ipairs(MA_BTNS) do b.Visible = false end end}
+do
+local sk, cd = G.skill, 0
+function G.skill(kind)
+	if kind ~= "hut" and kind ~= "mua" then
+		local hrp = me()
+		if hrp and (kind == "loi" or kind == "kiem") then -- BƯỚC 3: vòng sóng + tia rơi quanh người
+			for k = 1, 3 do
+				local r = fx(hrp.CFrame*CF(0,-2,0), V(3,0.4,3), kind == "loi" and rgb(170,200,255) or rgb(255,80,80), 1.2)
+				tween(r.Mesh, 0.7, {Scale=V(40+k*10,1,40+k*10)})
+				tween(r, 0.7, {Transparency=1})
+			end
+			for i = 1, 10 do
+				local a = i*0.628
+				local p = hrp.Position+V(cos(a)*16, 0, sin(a)*16)
+				bolt(p+V(0,60,0), p, kind == "loi" and rgb(190,215,255) or rgb(255,120,120), 1.1)
+			end
+		end
+		return sk(kind)
+	end
+	local hrp = me()
+	if not hrp then return end
+	if not my.tech[kind] then toast("Chưa học, tới Ma Thư Các") return end
+	if os.clock()-cd < 6 then return end
+	cd = os.clock()
+	if kind == "hut" then
+		for i = 1, 24 do
+			local q = fx(CF(hrp.Position+V(rnd(-22,22),rnd(0,9),rnd(-22,22))), V(1.6,1.6,1.6), rgb(170,80,255), 0.8)
+			tween(q, 0.7, {CFrame=CF(hrp.Position)})
+		end
+		G.hit(hrp.Position, 26, 40+my.realm*6)
+		my.souls = my.souls+1
+		G.gain(3)
+	else
+		local cf = hrp.CFrame
+		for i = 1, 60 do
+			local p = (cf*CF(rnd(-25,25),-3,-rnd(8,55))).Position
+			local d = fx(CF(p+V(0,rnd(30,50),0)), V(0.4,3,0.4), rgb(180,0,20), 0.6)
+			tween(d, 0.5, {CFrame=CF(p)})
+			if i%6 == 0 then task.wait(0.08) end
+		end
+		shock((cf*CF(0,-3,-30)).Position, rgb(180,0,20))
+		for k = 1, 4 do -- BƯỚC 3: vòng huyết hà
+			local r = fx(cf*CF(0,-2,-30), V(4,0.5,4), rgb(190,0,30), 1.5)
+			tween(r.Mesh, 0.9, {Scale=V(k*18,2,k*18)})
+			tween(r, 0.9, {Transparency=1})
+		end
+		G.hit((cf*CF(0,0,-30)).Position, 30, 50+my.realm*8)
+	end
+end
+end
+W.openRanks()
+refresh()
+
+-- Tu luyện theo tộc (Tộc Cá +20%)
+local gain0 = G.gain
+G.gain = function(x)
+	if S.sitting then x = x*(my.cultBonus or 1) end
+	gain0(x)
+end
+-- Linh khí: hồi theo thời gian, tuyệt chiêu tiêu hao
+my.qi, my.qiMax = 100, 100
+local lastQi = os.clock()
+ups[#ups+1] = {fn=function(t)
+	local d = t-lastQi
+	lastQi = t
+	my.qi = math.min(my.qiMax, my.qi+d*3*(my.qiRegen or 1))
+end}
+local skillCost = {loi=25, kiem=30, tho=15, di=20, hut=10, mua=35}
+local skill0 = G.skill
+G.skill = function(kind)
+	local c = skillCost[kind] or 0
+	if c > 0 then
+		if my.qi < c then toast("Linh khí không đủ ("..floor(my.qi).."/"..c..")") return end
+		my.qi = my.qi-c
+	end
+	return skill0(kind)
+end
+-- Thanh máu và thanh linh khí (góc dưới bên trái)
+local hpBack = frame(UDim2.new(0,10,1,-40), UDim2.fromOffset(220,12), Vector2.new(0,0))
+local hpFill = ui("Frame", {Size=UDim2.fromScale(1,1), BackgroundColor3=rgb(220,60,60), BorderSizePixel=0}, hpBack)
+local qiBack = frame(UDim2.new(0,10,1,-22), UDim2.fromOffset(220,10), Vector2.new(0,0))
+local qiFill = ui("Frame", {Size=UDim2.fromScale(1,1), BackgroundColor3=rgb(90,170,255), BorderSizePixel=0}, qiBack)
+ups[#ups+1] = {fn=function()
+	local hrp, hum = me()
+	if hum and (hum.MaxHealth or 0) > 0 then hpFill.Size = UDim2.fromScale(math.clamp(hum.Health/hum.MaxHealth,0,1), 1) end
+	qiFill.Size = UDim2.fromScale(math.clamp(my.qi/my.qiMax,0,1), 1)
+end}
+
+-- LÒ RÈN & HỒN QUẶNG: mua quặng, rèn kiếm có camera và VFX
+local ORE = {{"Hồn Quặng Thường",100,1},{"Hồn Quặng Tinh",500,2},{"Hồn Quặng Thần",2000,3}}
+my.ore = my.ore or {0,0,0}
+local SWORD_TIER = {
+	{"Hắc Thiết Kiếm", rgb(90,90,100), rgb(160,160,175), 1},
+	{"Bạch Ngân Kiếm", rgb(200,210,225), rgb(255,255,255), 2},
+	{"Thanh Ngọc Kiếm", rgb(90,220,160), rgb(200,255,230), 3},
+	{"Tử Tiêu Thần Kiếm", rgb(160,90,255), rgb(255,220,255), 4},
+}
+local function forge(tier)
+	if (my.ore[tier] or 0) < 1 then toast("Thiếu "..ORE[tier][1]) return end
+	my.ore[tier] = my.ore[tier]-1
+	local k = rnd() < 0.5 and math.min(4, tier+1) or tier
+	local t = SWORD_TIER[k]
+	local hrp = me()
+	if not hrp then return end
+	local cam = workspace.CurrentCamera
+	cam.CameraType = Enum.CameraType.Scriptable
+	local anvil = hrp.Position+hrp.CFrame.LookVector*8
+	local t0 = os.clock()
+	while S.alive and os.clock()-t0 < 3 do
+		local a = (os.clock()-t0)*2
+		cam.CFrame = CFrame.lookAt(anvil+V(cos(a)*11, 5, sin(a)*11), anvil+V(0,2,0))
+		local spark = fx(CF(anvil+V(rnd(-2,2),rnd(0,3),rnd(-2,2))), V(0.5,0.5,0.5), C.gold, 0.5)
+		tween(spark, 0.5, {CFrame=CF(anvil+V(rnd(-6,6),rnd(4,9),rnd(-6,6)))})
+		if rnd() < 0.2 then shock(anvil, C.gold) end
+		RS.Heartbeat:Wait()
+	end
+	cam.CameraType = Enum.CameraType.Custom
+	G.equip({t[1], 0, t[2], t[3], t[4]})
+	announce("RÈN THÀNH: "..t[1], t[3])
+end
+local function forgeZone(key)
+	local p = at(key, 30, 6, -30)
+	local anvil = P(CF(at(key, 30, 2, -30)), V(8,3,6), C.dark, M.Metal, true)
+	for i = 0, 2 do emitter(Ball(CF(at(key, 30+i*3-3, 5, -30)), V(1,1,1), rgb(255,130,40), M.Neon), rgb(255,160,70), 12, 1.5, 1, 3) end
+	zone(p, 10, "Lò rèn & Hồn Quặng", function()
+		local o = {}
+		for i, q in ipairs(ORE) do
+			o[#o+1] = {"Mua "..q[1].." ("..q[2].." KN)", function()
+				if pay(q[2]) then my.ore[i] = my.ore[i]+1 toast("Đã có "..q[1].." x"..my.ore[i]) end
+			end}
+		end
+		for i, t in ipairs(SWORD_TIER) do
+			o[#o+1] = {"Rèn "..t[1].." (cần "..ORE[t[4]][1]..")", function() forge(t[4]) end}
+		end
+		return o
+	end)
+end
+forgeZone("tap") forgeZone("ngoai") forgeZone("noi")
+
+local function applySky()
+	local a = Lighting:FindFirstChildOfClass("Atmosphere")
+	if my.path == "ma" then
+		Lighting.ClockTime = 9
+		if a then a.Density, a.Color, a.Haze = 0.3, rgb(120,70,150), 1.6 end
+	else
+		Lighting.ClockTime = 14.5
+		if a then a.Density, a.Color, a.Haze = 0.2, rgb(200,226,255), 1.1 end
+	end
+end
+local function beginGame()
+	applySky()
+	refresh()
+	G.apply()
+	task.spawn(function()
+		G.ascend(my.path == "ma" and spots.ma or spots.trac)
+		if not S.alive then return end
+		toast(my.path == "ma" and "Tới Trắc Ma Thạch đo tư chất" or "Tới Trắc Linh Thạch đo tư chất")
+	end)
+end
+-- CHỦNG TỘC: 5 tộc đầu (4 tộc còn lại sẽ thêm sau)
+RACE = {
+	human = {name="Nhân Loại", chance=100, desc="Không tăng gì cả", hp=1, speed=1, jump=1, dmg=1, def=1, qi=1, cult=1},
+	stone = {name="Người Đá", chance=30, desc="+50% máu, +2% sát thương, da xám", hp=1.5, speed=1, jump=1, dmg=1.02, def=1, qi=1, cult=1, grey=true},
+	rabbit = {name="Tộc Thỏ", chance=25, desc="+50% tốc độ, +20% nhảy cao", hp=1, speed=1.5, jump=1.2, dmg=1, def=1, qi=1, cult=1},
+	dragon = {name="Tộc Rồng", chance=5, desc="+100% sát thương, +50% phòng ngự, gây thiêu đốt", hp=1, speed=1, jump=1, dmg=2, def=1.5, qi=1, cult=1, burn=true},
+	fish = {name="Tộc Cá", chance=20, desc="Hồi linh khí +50%, tu luyện +20%", hp=1, speed=1, jump=1, dmg=1, def=1, qi=1.5, cult=1.2},
+}
+function G.applyRace(key)
+	local R = RACE[key] or RACE.human
+	my.race = key
+	my.dmgMul, my.defMul, my.qiRegen, my.cultBonus = R.dmg, R.def, R.qi, R.cult
+	local hrp, hum, ch = me()
+	if hum then
+		hum.MaxHealth = 100*R.hp
+		hum.Health = hum.MaxHealth
+		hum.WalkSpeed = 16*R.speed
+		hum.JumpPower = 50*R.jump
+	end
+	if ch and R.grey then
+		for _, p in ipairs(ch:GetDescendants()) do
+			if p:IsA("BasePart") and (p.Name == "Head" or p.Name:find("Arm") or p.Name:find("Leg") or p.Name:find("Torso")) then
+				p.Color = rgb(118,118,122)
+			end
+		end
+	end
+	refresh()
+end
+local function rollRace()
+	local r, acc = rnd()*100, 0
+	for _, key in ipairs({"stone","rabbit","dragon","fish"}) do
+		acc = acc + RACE[key].chance
+		if r < acc then return key end
+	end
+	return "human"
+end
+local function chooseRace()
+	local o = {{"🎲 ROLL chủng tộc (theo tỷ lệ)", function()
+		local key = rollRace()
+		local R = RACE[key]
+		G.applyRace(key)
+		announce("Tộc: "..R.name, C.gold)
+		toast(R.desc)
+		task.delay(2, beginGame)
+	end}}
+	pick("Chủng tộc: nhấn ROLL", o)
+end
+G.chooseRace = chooseRace
+local function choosePathStart()
+	if S.picker then S.picker:Destroy() end
+	pick("Chọn con đường tu hành", {
+		{"☯ Thiên Ảnh Tông", function() my.path = "dao" chooseRace() end}})
+end
+task.spawn(function() task.wait(1) choosePathStart() end)
